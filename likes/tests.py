@@ -3,7 +3,7 @@
 import pytest
 from django.contrib.contenttypes.models import ContentType
 
-from core.permissions import IsOwnerOrStaff, _owner_matches
+from core.permissions import _owner_matches
 from likes.models import LikedItem
 from subjects.models import Subject
 

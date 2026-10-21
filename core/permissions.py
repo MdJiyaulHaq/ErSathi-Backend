@@ -1,22 +1,6 @@
 from rest_framework import permissions
 
 
-class IsOwnerOrReadOnly(permissions.BasePermission):
-    """
-    Object-level permission to only allow owners of an object to edit it.
-    """
-
-    def has_object_permission(self, request, view, obj):
-        if request.method in permissions.SAFE_METHODS:
-            return True
-
-        # Try to match the object's user field with the request.user
-        for field in ["user", "student", "created_by"]:
-            if hasattr(obj, field):
-                return getattr(obj, field) == request.user
-        return False
-
-
 def _owner_matches(obj, user):
     """Return True if `user` owns `obj` via user/student/created_by fields.
 

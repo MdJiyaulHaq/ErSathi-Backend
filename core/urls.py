@@ -3,7 +3,6 @@ from rest_framework_nested import routers
 
 from core import views
 
-from .views import StudentProfileViewSet
 
 app_name = "core"
 router = routers.DefaultRouter()

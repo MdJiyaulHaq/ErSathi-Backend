@@ -3,8 +3,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-# Make sure AnswerOption is imported if needed elsewhere, but we won't register it separately
-from .models import AnswerOption, Exam, ExamAttempt
+from .models import Exam, ExamAttempt
 
 
 # --- Admin Configuration for Exam Model ---

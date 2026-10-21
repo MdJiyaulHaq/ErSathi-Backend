@@ -3,7 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
-from core.permissions import IsAdminOrReadOnly, IsOwnerOrStaff
+from core.permissions import IsAdminOrReadOnly
 from gamification.models import Badge, Leaderboard, Point, UserBadge
 
 from .serializers import (
@@ -32,7 +32,9 @@ class BadgeViewSet(viewsets.ModelViewSet):
 class UserBadgeViewSet(viewsets.ModelViewSet):
     queryset = UserBadge.objects.select_related("user", "badge")
     serializer_class = UserBadgeSerializer
-    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    # Read-only for students (who still see only their own via get_queryset),
+    # staff-only writes — students must not award themselves badges.
+    permission_classes = [permissions.IsAuthenticated, IsAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["user", "badge", "awarded_at", "active"]
     search_fields = ["user__username", "badge__name"]
@@ -48,7 +50,9 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
         return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        # Staff may award to anyone; omitted user defaults to self.
+        user = serializer.validated_data.get("user") or self.request.user
+        serializer.save(user=user)
 
 
 class PointViewSet(viewsets.ModelViewSet):
@@ -70,7 +74,9 @@ class PointViewSet(viewsets.ModelViewSet):
         return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        # Staff may award to anyone; omitted user defaults to self.
+        user = serializer.validated_data.get("user") or self.request.user
+        serializer.save(user=user)
 
 
 class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):

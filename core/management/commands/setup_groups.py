@@ -2,15 +2,13 @@ from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 
-from assessments.models import Exam, ExamAttempt
-from core.models import Notification, StudentProfile, User
-from gamification.models import Badge, Leaderboard, Point, UserBadge
-from likes.models import LikedItem
-from progress.models import ChapterProgress, QuestionAttempt
-from questions.models import AnswerOption, Question
+from core.models import StudentProfile, Notification
+from subjects.models import Subject, Chapter
 from study_materials.models import StudyMaterial
-from subjects.models import Chapter, Subject
-from tags.models import Tag
+from questions.models import Question, AnswerOption
+from assessments.models import Exam, ExamAttempt
+from progress.models import ChapterProgress, QuestionAttempt
+from gamification.models import Badge
 
 
 class Command(BaseCommand):
@@ -34,8 +32,6 @@ class Command(BaseCommand):
         exam_ct = ContentType.objects.get_for_model(Exam)
         exam_attempt_ct = ContentType.objects.get_for_model(ExamAttempt)
         badge_ct = ContentType.objects.get_for_model(Badge)
-        user_badge_ct = ContentType.objects.get_for_model(UserBadge)
-        point_ct = ContentType.objects.get_for_model(Point)
         student_profile_ct = ContentType.objects.get_for_model(StudentProfile)
         notification_ct = ContentType.objects.get_for_model(Notification)
         progress_ct = ContentType.objects.get_for_model(ChapterProgress)

@@ -3,7 +3,7 @@
 import pytest
 from django.urls import resolve
 
-from progress.models import ChapterProgress, QuestionAttempt
+from progress.models import ChapterProgress
 from progress.serializers import QuestionAttemptSerializer
 from progress.views import ChapterProgressViewSet
 

@@ -1,6 +1,5 @@
 from datetime import timedelta
 
-from django.shortcuts import render
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
@@ -22,7 +21,6 @@ class ExamViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "exam_type", "subject__name"]
     ordering_fields = ["start_date", "created_at"]
     ordering = ["start_date", "passing_score", "duration", "created_at"]
-    pagination_class = None
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -63,7 +61,14 @@ class ExamViewSet(viewsets.ModelViewSet):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-class ExamAttemptViewSet(viewsets.ModelViewSet):
+class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
+    """Attempts are created exclusively via POST /exams/<pk>/start/.
+
+    Every field is server-controlled — there is no legitimate client
+    create/update path, so the viewset exposes only list/retrieve.
+    Staff manage attempts via the admin.
+    """
+
     queryset = ExamAttempt.objects.select_related("exam", "exam__subject", "student")
     permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
     serializer_class = ExamAttemptSerializer

@@ -2,7 +2,6 @@ from django.conf import settings
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from core.models import User
 
 # Gamification models
 
@@ -86,4 +85,7 @@ class Leaderboard(models.Model):
         verbose_name_plural = _("leaderboards")
 
     def __str__(self):
-        return f"{self.user.get_full_name()} - {self.total_points} points (Last updated: {self.last_updated})"
+        return (
+            f"{self.user.get_full_name()} - {self.total_points} points "
+            f"(Last updated: {self.last_updated})"
+        )

@@ -1,9 +1,7 @@
-from django.shortcuts import render
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.response import Response
 
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff
 from progress.models import ChapterProgress, QuestionAttempt

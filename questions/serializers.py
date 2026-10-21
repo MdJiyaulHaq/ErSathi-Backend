@@ -1,7 +1,6 @@
 from rest_framework import serializers
 
 from questions.models import Question
-from subjects.models import Chapter, Subject
 
 from .models import AnswerOption
 
@@ -19,7 +18,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "created_by",
             "is_active",
         ]
-        read_only_fields = ["created_at", "updated_at"]
+        read_only_fields = ["created_at", "updated_at", "created_by"]
         extra_kwargs = {
             "subject": {"required": True},
             "chapter": {"required": True},
@@ -39,7 +38,6 @@ class AnswerOptionSerializer(serializers.ModelSerializer):
             "text",
             "is_correct",
         ]
-        read_only_fields = ["created_at", "updated_at"]
         extra_kwargs = {
             "question": {"required": True},
             "text": {"required": True},

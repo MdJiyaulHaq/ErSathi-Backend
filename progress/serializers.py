@@ -32,6 +32,15 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         # is_correct is computed server-side — never trust the client.
         read_only_fields = ["student", "is_correct", "answered_at"]
 
+    def validate(self, data):
+        question = data.get("question")
+        selected = data.get("selected_answer")
+        if question and selected and selected.question_id != question.pk:
+            raise serializers.ValidationError(
+                {"selected_answer": "Option does not belong to this question."}
+            )
+        return data
+
     def create(self, validated_data):
         selected = validated_data.get("selected_answer")
         validated_data["is_correct"] = bool(selected and selected.is_correct)

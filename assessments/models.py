@@ -5,8 +5,6 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
-from core.models import User
-from questions.models import AnswerOption, Question
 from subjects.models import Subject
 
 

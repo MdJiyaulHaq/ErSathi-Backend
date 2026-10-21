@@ -38,7 +38,7 @@ class ChapterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {
                     "subject": "Chapters must be created under a subject "
-                    "(/subjects/<id>/chapters/)."
+                    "(/api/v1/subjects/<id>/chapters/)."
                 }
             )
         return Chapter.objects.create(subject_id=subject_id, **validated_data)

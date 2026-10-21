@@ -7,11 +7,11 @@ class BadgeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Badge
         fields = ["id", "name", "description", "icon", "created_by", "active"]
+        read_only_fields = ["created_by"]
         extra_kwargs = {
             "name": {"required": True},
             "description": {"required": True},
             "icon": {"required": True},
-            "created_by": {"required": True},
             "active": {"required": True},
         }
 
@@ -22,9 +22,9 @@ class UserBadgeSerializer(serializers.ModelSerializer):
         fields = ["id", "user", "badge", "awarded_at", "active"]
         read_only_fields = ["awarded_at"]
         extra_kwargs = {
-            "user": {"required": True},
+            # writable for staff (award-to-others); defaults to request.user
+            "user": {"required": False},
             "badge": {"required": True},
-            "awarded_at": {"required": True},
             "active": {"required": True},
         }
 
@@ -35,11 +35,11 @@ class PointSerializer(serializers.ModelSerializer):
         fields = ["id", "user", "value", "reason", "type", "created_at"]
         read_only_fields = ["created_at"]
         extra_kwargs = {
-            "user": {"required": True},
+            # writable for staff (award-to-others); defaults to request.user
+            "user": {"required": False},
             "value": {"required": True},
             "reason": {"required": True},
             "type": {"required": True},
-            "created_at": {"required": True},
         }
 
 

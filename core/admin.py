@@ -115,4 +115,4 @@ class NotificationAdmin(admin.ModelAdmin):
 
 # Register the User model with the custom UserAdmin
 
-# StudentProfile and Notification are registered using the @admin.register decorator above
+# StudentProfile and Notification are registered via @admin.register above

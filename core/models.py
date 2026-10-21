@@ -57,7 +57,10 @@ class StudentProfile(models.Model):
         validators=[
             RegexValidator(
                 regex=r"^(?:\+977|00977)?(?:98|97)\d{8}$",
-                message="Phone number must start with '+977' or '00977' followed by a 10-digit number starting with 98 or 97.",
+                message=(
+                    "Phone number must start with '+977' or '00977' "
+                    "followed by a 10-digit number starting with 98 or 97."
+                ),
             ),
             MinLengthValidator(9),
         ],
@@ -101,4 +104,5 @@ class Notification(models.Model):
         ordering = ["-created_at"]
 
     def __str__(self):
-        return f"{self.user.email} | {self.message[:30]}{'...' if len(self.message) > 30 else ''}"
+        snippet = self.message[:30] + ("..." if len(self.message) > 30 else "")
+        return f"{self.user.email} | {snippet}"
