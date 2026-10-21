@@ -28,6 +28,7 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
             "selected_answer",
             "is_correct",
             "answered_at",
+            "time_taken",
         ]
         # is_correct is computed server-side — never trust the client.
         read_only_fields = ["student", "is_correct", "answered_at"]
