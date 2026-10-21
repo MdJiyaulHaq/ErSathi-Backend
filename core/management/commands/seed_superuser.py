@@ -14,20 +14,20 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser):
-        parser.add_argument("--email", help="Superuser email (login)")
-        parser.add_argument("--username", help="Superuser username")
+        parser.add_argument("--username", help="Superuser username (login)")
+        parser.add_argument("--email", help="Superuser email")
         parser.add_argument("--password", help="Superuser password")
 
     def handle(self, *args, **options):
-        email = (
-            options["email"]
-            or os.environ.get("SEED_ADMIN_EMAIL")
-            or "md@ersathi.local"
-        )
         username = (
             options["username"]
             or os.environ.get("SEED_ADMIN_USERNAME")
             or "md"
+        )
+        email = (
+            options["email"]
+            or os.environ.get("SEED_ADMIN_EMAIL")
+            or "md@ersathi.local"
         )
         password = (
             options["password"]
@@ -36,22 +36,22 @@ class Command(BaseCommand):
         )
 
         # Safety: default credentials must never reach a production database.
-        # In prod, all three values must be provided explicitly via env/flags.
+        # In prod, credentials must be provided explicitly via env/flags.
         explicit = (
-            os.environ.get("SEED_ADMIN_EMAIL")
+            os.environ.get("SEED_ADMIN_USERNAME")
             and os.environ.get("SEED_ADMIN_PASSWORD")
         )
         if not settings.DEBUG and not explicit:
             raise CommandError(
                 "Refusing to seed a superuser with default credentials while "
-                "DEBUG=False. Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD "
-                "(and optionally SEED_ADMIN_USERNAME) in the environment."
+                "DEBUG=False. Set SEED_ADMIN_USERNAME and SEED_ADMIN_PASSWORD "
+                "(and optionally SEED_ADMIN_EMAIL) in the environment."
             )
 
         user, created = User.objects.update_or_create(
-            email=email,
+            username=username,
             defaults={
-                "username": username,
+                "email": email,
                 "is_staff": True,
                 "is_superuser": True,
                 "is_active": True,
