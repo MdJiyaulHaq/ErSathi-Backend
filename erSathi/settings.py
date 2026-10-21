@@ -47,7 +47,7 @@ THIRD_PARTY_APPS = [
     "djoser",
     "guardian",
     # Content Management
-    "django_summernote",
+    "django_ckeditor_5",
     "autoslug",
     "smart_selects",
     # API Tools
@@ -183,7 +183,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Summernote uploads handled via MEDIA_ROOT
+# CKEditor 5 uploads handled via MEDIA_ROOT
 
 # ============================================================================
 # DEFAULT PRIMARY KEY FIELD TYPE
@@ -274,31 +274,62 @@ if HTTPS_ENABLED:
     SECURE_HSTS_PRELOAD = True
 
 # ============================================================================
-# SUMMERNOTE CONFIGURATION
+# CKEDITOR 5 CONFIGURATION
 # ============================================================================
 
-SUMMERNOTE_THEME = "bs5"  # Bootstrap 5
-SUMMERNOTE_CONFIG = {
-    "iframe": True,
-    "summernote": {
-        "airMode": False,
-        "width": "100%",
-        "height": "400",
+# Uploads land in MEDIA_ROOT (served by nginx at /media/ in prod)
+CKEDITOR_5_FILE_STORAGE = "django.core.files.storage.FileSystemStorage"
+CKEDITOR_5_UPLOAD_FILE_TYPES = ["jpeg", "jpg", "png", "gif", "webp", "svg"]
+CKEDITOR_5_FILE_UPLOAD_PERMISSION = "staff"  # only admin staff can upload
+
+CKEDITOR_5_CONFIGS = {
+    "default": {
         "toolbar": [
-            ["style", ["style"]],
-            ["font", ["bold", "italic", "underline", "strikethrough", "clear"]],
-            ["fontname", ["fontname"]],
-            ["fontsize", ["fontsize"]],
-            ["color", ["color"]],
-            ["para", ["ul", "ol", "paragraph"]],
-            ["height", ["height"]],
-            ["table", ["table"]],
-            ["insert", ["link", "picture", "video", "hr"]],
-            ["view", ["fullscreen", "codeview", "help"]],
+            "heading", "|",
+            "bold", "italic", "underline", "strikethrough",
+            "fontSize", "fontColor", "fontBackgroundColor", "|",
+            "bulletedList", "numberedList", "todoList", "|",
+            "outdent", "indent", "blockQuote", "|",
+            "link", "insertTable", "codeBlock", "mediaEmbed",
+            "imageUpload", "horizontalLine", "|",
+            "undo", "redo", "sourceEditing",
         ],
-    },
-    "attachment_require_authentication": True,
-    "attachment_filesize_limit": 10 * 1024 * 1024,  # 10MB
+        "heading": {
+            "options": [
+                {"model": "paragraph", "title": "Paragraph",
+                 "class": "ck-heading_paragraph"},
+                {"model": "heading2", "view": "h2", "title": "Heading 2",
+                 "class": "ck-heading_heading2"},
+                {"model": "heading3", "view": "h3", "title": "Heading 3",
+                 "class": "ck-heading_heading3"},
+                {"model": "heading4", "view": "h4", "title": "Heading 4",
+                 "class": "ck-heading_heading4"},
+            ]
+        },
+        "table": {
+            "contentToolbar": [
+                "tableColumn", "tableRow", "mergeTableCells",
+                "tableProperties", "tableCellProperties",
+            ]
+        },
+        "image": {
+            "toolbar": [
+                "imageTextAlternative", "toggleImageCaption",
+                "imageStyle:inline", "imageStyle:block", "imageStyle:side",
+            ]
+        },
+        "htmlSupport": {
+            "allow": [
+                {
+                    "name": r".*",
+                    "attributes": True,
+                    "classes": True,
+                    "styles": True,
+                }
+            ]
+        },
+        "language": "en",
+    }
 }
 
 # ============================================================================

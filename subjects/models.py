@@ -41,9 +41,9 @@ class Chapter(models.Model):
     title = models.CharField(max_length=200)
     slug = models.SlugField(blank=True)
     chapter_number = models.PositiveIntegerField(unique=True)
-    content = models.TextField()  # Rich text handled by Summernote in admin
+    content = models.TextField()  # Rich text handled by CKEditor 5 in admin
     video_url = models.URLField(blank=True)
-    learning_objectives = models.TextField(blank=True)  # Rich text handled by Summernote in admin
+    learning_objectives = models.TextField(blank=True)  # Rich text handled by CKEditor 5 in admin
     estimated_duration_hours = models.PositiveIntegerField(
         help_text=_("Estimated time to complete in hours")
     )

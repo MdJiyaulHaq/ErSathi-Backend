@@ -41,7 +41,7 @@ urlpatterns = [
     path("likes/", include("likes.urls")),
     path("auth/", include("djoser.urls")),
     path("auth/", include("djoser.urls.jwt")),
-    path("summernote/", include("django_summernote.urls")),
+    path("ckeditor5/", include("django_ckeditor_5.urls")),
     path("chaining/", include("smart_selects.urls")),
     # API documentation
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
