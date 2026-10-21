@@ -1,35 +1,41 @@
+# Base compose file — production-shaped defaults shared by every environment.
+#
+# Local development:  docker compose up -d
+#                     (docker-compose.override.yml is merged automatically)
+# Production:         docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#                     (the override file is NOT applied when -f is passed)
+
 services:
   web:
+    image: mdjiyaulhaq/er-sathi:latest
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        - DEV=${DEBUG}
+      target: prod
     env_file:
       - .env
+    environment:
+      # Container-side overrides only — everything else comes from .env
+      - DJANGO_SETTINGS_MODULE=erSathi.settings
+      - DB_HOST=db
+      - DB_PORT=5432
     volumes:
       - static_volume:/app/staticfiles
       - media_volume:/app/media
       - logs_volume:/app/logs
-    ports:
-      - "8000:8000"
-    environment:
-      - DJANGO_SETTINGS_MODULE=erSathi.settings
-      - DEBUG=${DEBUG}
-      - SECRET_KEY=${SECRET_KEY}
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_HOST=${DB_HOST}
-      - DB_PORT=${DB_PORT}
+    expose:
+      - "8000"
+    # collectstatic seeds the shared volume for nginx, then gunicorn serves.
+    # Migrations are intentionally NOT run here — see scripts/deploy.sh.
     command: >
-      sh -c "while ! pg_isready -h db -p 5432 -U ${DB_USER}; do sleep 1; done;
-             python manage.py makemigrations &&
-             python manage.py migrate &&
-             gunicorn erSathi.wsgi:application --bind 0.0.0.0:8000"
+      sh -c "python manage.py collectstatic --noinput &&
+             exec gunicorn erSathi.wsgi:application --bind 0.0.0.0:8000 --workers 3"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     restart: unless-stopped
+    networks:
+      - ersathi_net
 
   db:
     image: postgres:17-alpine
@@ -39,32 +45,23 @@ services:
       - POSTGRES_DB=${DB_NAME}
       - POSTGRES_USER=${DB_USER}
       - POSTGRES_PASSWORD=${DB_PASSWORD}
-      - DB_HOST=db
-      - DB_PORT=5432
-    ports:
-      - "5432:5432"
+    # No host port mapping in the base file — the database is only reachable
+    # inside ersathi_net. The local override publishes 5433 for dev tools.
     restart: unless-stopped
+    networks:
+      - ersathi_net
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "${DB_USER}"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s
-      retries: 5
-
-  nginx:
-    build:
-      context: ./nginx
-    volumes:
-      - static_volume:/app/staticfiles
-      - media_volume:/app/media
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
-    ports:
-      - "80:8000"
-    depends_on:
-      - web
-    restart: unless-stopped
+      retries: 10
 
 volumes:
   postgres_data:
   static_volume:
   media_volume:
   logs_volume:
+
+networks:
+  ersathi_net:
+    driver: bridge

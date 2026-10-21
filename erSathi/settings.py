@@ -250,6 +250,30 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 # ============================================================================
+# PRODUCTION SECURITY
+# ============================================================================
+
+# nginx always sets X-Forwarded-Proto ($scheme), so trusting it is safe here.
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Env-driven, comma-separated — extend on the server, e.g. https://api.ersathi.com
+CSRF_TRUSTED_ORIGINS = os.environ.get(
+    "CSRF_TRUSTED_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000"
+).split(",")
+
+# Enable once TLS terminates at nginx (HTTPS_ENABLED=true in .env).
+# Kept off by default: current prod deploy serves plain HTTP and enabling
+# these prematurely would break logins (secure cookies never sent).
+HTTPS_ENABLED = os.environ.get("HTTPS_ENABLED", "False").lower() in ("true", "1", "yes")
+if HTTPS_ENABLED:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+# ============================================================================
 # SUMMERNOTE CONFIGURATION
 # ============================================================================
 

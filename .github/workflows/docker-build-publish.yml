@@ -24,7 +24,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Build Docker Image
-        run: docker build -t mdjiyaulhaq/er-sathi:latest .
+        # --target prod is required: without it docker builds the LAST stage
+        # (dev) and would publish a dev image as :latest
+        run: docker build --target prod -t mdjiyaulhaq/er-sathi:latest .
 
       - name: Push Docker Image
         run: docker push mdjiyaulhaq/er-sathi:latest

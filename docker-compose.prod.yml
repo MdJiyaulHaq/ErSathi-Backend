@@ -1,0 +1,22 @@
+# Production overlay — load EXPLICITLY so the local override never leaks in:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# web is not published on the host here: nginx is the only public entrypoint
+# and proxies to web over ersathi_net while serving static/media itself.
+
+services:
+  nginx:
+    build:
+      context: ./nginx
+    restart: unless-stopped
+    ports:
+      - "80:8080"
+      # - "443:443"   # add when TLS certs are configured
+    volumes:
+      - static_volume:/app/staticfiles:ro
+      - media_volume:/app/media:ro
+    depends_on:
+      web:
+        condition: service_healthy   # nginx resolves 'web' at startup; wait for it
+    networks:
+      - ersathi_net

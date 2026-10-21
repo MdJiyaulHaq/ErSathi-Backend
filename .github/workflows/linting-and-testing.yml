@@ -19,8 +19,20 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Prepare environment
+        # .env is gitignored — compose needs it for env_file + interpolation
+        run: cp .env.example .env
+
+      - name: Build dev image
+        run: docker compose build web
+
       - name: Run Linter
-        run: docker compose run --rm web sh -c "flake8"
+        run: docker compose run --rm web flake8
+
+      - name: Check for missing migrations
+        # Scoped to local apps: django_summernote permanently reports a phantom
+        # change (upstream app lacks default_auto_field) — not fixable by us.
+        run: docker compose run --rm web python manage.py makemigrations --check --dry-run core disciplines subjects study_materials questions assessments progress gamification tags likes
 
       - name: Run Tests
-        run: docker compose run --rm web sh -c "while ! pg_isready -h db -p 5432 -U myuser; do sleep 1; done && pytest"
+        run: docker compose run --rm web pytest

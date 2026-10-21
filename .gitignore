@@ -4,6 +4,9 @@ scripts/*
 # But DO track this one file:
 !scripts/deploy.sh
 
+# macOS
+.DS_Store
+
 # Django #
 *.log
 *.pot
@@ -107,6 +110,8 @@ celerybeat-schedule.*
 
 # Environments
 .env
+.env.*
+!.env.example
 .venv
 env/
 venv/

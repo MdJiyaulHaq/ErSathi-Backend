@@ -14,7 +14,7 @@ Thank you for considering contributing to erSathi! This guide will help you unde
 Before contributing, make sure you have:
 
 - Docker and Docker Compose installed
-- Python 3.12+ (for local testing if not using Docker)
+- Python 3.13+ (for local testing if not using Docker)
 - A GitHub account
 - Basic knowledge of Django and REST framework
 
@@ -43,18 +43,25 @@ Before contributing, make sure you have:
 
    ```bash
    cp .env.example .env
-   docker-compose -f docker-compose.local.yml up --build
+   docker compose up --build -d
    ```
 
-   This will start the app at `http://localhost:8000`.
+   This will start the app at `http://localhost:8000`
+   (`docker-compose.override.yml` is merged automatically for local dev).
 
 5. **Run Linter and Tests**
 
    Before pushing any changes:
 
    ```bash
-   docker compose run --rm web sh -c "flake8"
-   docker compose run --rm web sh -c "pytest"
+   docker compose run --rm web flake8
+   docker compose run --rm web pytest
+   ```
+
+   After changing models, generate and commit migrations:
+
+   ```bash
+   docker compose exec web python manage.py makemigrations
    ```
 
 ## Writing and Testing Code

@@ -1,38 +1,68 @@
-# Use an official Python runtime as a parent image
-FROM python:3.13-alpine
+# syntax=docker/dockerfile:1
 
-# Set environment variables
+# ============================================================================
+# Base stage: shared runtime foundation
+# ============================================================================
+FROM python:3.13-alpine AS base
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH"
 
-# Set work directory
 WORKDIR /app
 
-# Install system dependencies
-RUN apk add --no-cache \
-    build-base \
-    postgresql-client \
-    && rm -rf /var/cache/apk/*
+# Non-root application user
+RUN addgroup -S app && adduser -S app -G app
 
-# Install Python dependencies
-COPY requirements.txt /tmp/requirements.txt
-COPY requirements.dev.txt /tmp/requirements.dev.txt
+# ============================================================================
+# Builder stage: install production dependencies into a venv
+# ============================================================================
+FROM base AS builder
 
-ARG DEV=false
-RUN pip install --no-cache-dir -r /tmp/requirements.txt && \
-    if [ "$DEV" = "true" ]; then \
-        pip install --no-cache-dir -r /tmp/requirements.dev.txt; \
-    fi && \
-    rm -rf /tmp
+RUN apk add --no-cache build-base \
+    && python -m venv /opt/venv \
+    && /opt/venv/bin/pip install --upgrade pip
 
-# Copy project
+COPY requirements.txt .
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+
+# Dev-builder: adds dev/test dependencies on top of the prod venv
+FROM builder AS builder-dev
+
+COPY requirements.dev.txt .
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.dev.txt
+
+# ============================================================================
+# Production image (default target)
+# ============================================================================
+FROM base AS prod
+
+COPY --from=builder /opt/venv /opt/venv
 COPY . .
 
-# Create necessary directories
-RUN mkdir -p /app/logs /app/staticfiles /app/media
+RUN mkdir -p /app/logs /app/staticfiles /app/media \
+    && chown -R app:app /app
 
-# Collect static files (ignore errors in development)
-RUN python manage.py collectstatic --noinput --clear || true
+USER app
 
-# Run the application
-CMD ["gunicorn", "erSathi.wsgi:application", "--bind", "0.0.0.0:8000"]
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD wget -qO- http://127.0.0.1:8000/api/schema/ > /dev/null || exit 1
+
+CMD ["gunicorn", "erSathi.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+
+# ============================================================================
+# Development image (target: dev) — prod image plus dev tooling
+# ============================================================================
+FROM prod AS dev
+
+USER root
+RUN apk add --no-cache postgresql-client
+
+# Swap in the venv that includes dev dependencies (debug toolbar, pytest, ...)
+COPY --from=builder-dev /opt/venv /opt/venv
+
+USER app
+
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
