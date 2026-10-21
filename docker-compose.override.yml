@@ -8,6 +8,7 @@ services:
       target: dev   # dev image = prod deps + pytest/flake8/debug-toolbar
     command: >
       sh -c "python manage.py migrate &&
+             python manage.py seed_superuser &&
              exec python manage.py runserver 0.0.0.0:8000"
     volumes:
       - .:/app          # live source mount for the auto-reloader

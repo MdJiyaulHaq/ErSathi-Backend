@@ -45,7 +45,8 @@ The application will be available at `http://localhost:8000`
 ### Common commands
 
 ```bash
-# Create a superuser
+# Create a superuser (a dev superuser is seeded automatically on boot —
+# md / md@ersathi.local / newuser@123; override via SEED_ADMIN_* env vars)
 docker compose exec web python manage.py createsuperuser
 
 # Create migration files after changing models
