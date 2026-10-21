@@ -56,6 +56,10 @@ Before contributing, make sure you have:
    ```bash
    docker compose run --rm web flake8
    docker compose run --rm web pytest
+
+   # Or run the full pre-commit suite locally (installed on your host):
+   pre-commit install      # one-time — hooks run automatically on git commit
+   pre-commit run --all-files
    ```
 
    After changing models, generate and commit migrations:

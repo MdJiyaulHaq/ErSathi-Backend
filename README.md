@@ -121,7 +121,11 @@ Coming soon: [https://api.ersathi.com](https://api.ersathi.com)
 
 ### API Documentation
 
-The API documentation is automatically generated using drf-spectacular and can be accessed at: [http://150.230.12.113:8000/api/docs/](http://150.230.12.113:8000/api/docs/)
+All API endpoints are namespaced under `/api/v1/` (e.g. `/api/v1/subjects/`,
+`/api/v1/auth/jwt/create/`). The API documentation is automatically generated
+using drf-spectacular and can be accessed at
+[http://localhost:8000/api/v1/docs/](http://localhost:8000/api/v1/docs/)
+(or `https://<your-domain>/api/v1/docs/` in production).
 
 ## Linting and Running Tests
 

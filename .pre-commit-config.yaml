@@ -1,0 +1,44 @@
+# Run hooks manually on everything:  pre-commit run --all-files
+# Install git hooks:                 pre-commit install
+default_language_version:
+  python: python3
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: mixed-line-ending
+        args: ["--fix=lf"]
+      - id: check-ast           # syntax check without executing
+      - id: debug-statements    # no leftover breakpoint()/pdb
+
+  - repo: https://github.com/psf/black-pre-commit-mirror
+    rev: 24.10.0
+    hooks:
+      - id: black
+        args: ["--line-length=88"]
+        exclude: ^(.*[/\\])?migrations[/\\].*\.py$
+
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        args: ["--profile", "black", "--line-length", "88"]
+        exclude: ^(.*[/\\])?migrations[/\\].*\.py$
+
+  - repo: https://github.com/pycqa/flake8
+    rev: 7.1.1
+    hooks:
+      - id: flake8
+        # keep in sync with requirements.dev.txt lint plugins
+        additional_dependencies:
+          - flake8-docstrings==1.7.0
+          - pep8-naming==0.13.3
