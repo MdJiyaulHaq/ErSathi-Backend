@@ -1,3 +1,5 @@
+"""Seed an idempotent superuser for development/deployment bootstrap."""
+
 import os
 
 from django.conf import settings
@@ -7,6 +9,8 @@ from core.models import User
 
 
 class Command(BaseCommand):
+    """Create or refresh a superuser from env vars / CLI flags."""
+
     help = (
         "Idempotently creates/updates a superuser. "
         "Safe to run repeatedly — re-running resets the account to the "
@@ -14,11 +18,13 @@ class Command(BaseCommand):
     )
 
     def add_arguments(self, parser):
+        """Register optional credential overrides."""
         parser.add_argument("--username", help="Superuser username (login)")
         parser.add_argument("--email", help="Superuser email")
         parser.add_argument("--password", help="Superuser password")
 
     def handle(self, *args, **options):
+        """Create/update the superuser; refuse defaults when DEBUG is off."""
         username = (
             options["username"]
             or os.environ.get("SEED_ADMIN_USERNAME")
