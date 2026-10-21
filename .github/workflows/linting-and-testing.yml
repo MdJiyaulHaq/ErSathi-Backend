@@ -30,8 +30,8 @@ jobs:
         run: docker compose run --rm web flake8
 
       - name: Check for missing migrations
-        # Scoped to local apps: django_summernote permanently reports a phantom
-        # change (upstream app lacks default_auto_field) — not fixable by us.
+        # Scoped to local apps: only our apps' migrations are ours to control —
+        # third-party apps can report phantom changes we can't fix.
         run: docker compose run --rm web python manage.py makemigrations --check --dry-run core disciplines subjects study_materials questions assessments progress gamification tags likes
 
       - name: Run Tests
