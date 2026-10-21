@@ -1,15 +1,16 @@
-from django.core.management.base import BaseCommand
 from django.contrib.auth.models import Group, Permission
 from django.contrib.contenttypes.models import ContentType
-from core.models import User, StudentProfile, Notification
-from subjects.models import Subject, Chapter
-from study_materials.models import StudyMaterial
-from questions.models import Question, AnswerOption
+from django.core.management.base import BaseCommand
+
 from assessments.models import Exam, ExamAttempt
-from progress.models import ChapterProgress, QuestionAttempt
-from gamification.models import Badge, UserBadge, Point, Leaderboard
-from tags.models import Tag
+from core.models import Notification, StudentProfile, User
+from gamification.models import Badge, Leaderboard, Point, UserBadge
 from likes.models import LikedItem
+from progress.models import ChapterProgress, QuestionAttempt
+from questions.models import AnswerOption, Question
+from study_materials.models import StudyMaterial
+from subjects.models import Chapter, Subject
+from tags.models import Tag
 
 
 class Command(BaseCommand):

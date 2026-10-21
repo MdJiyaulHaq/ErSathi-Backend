@@ -1,7 +1,7 @@
+from django.urls import include, path
 from rest_framework.routers import DefaultRouter
-from django.urls import path, include
-from study_materials.views import StudyMaterialViewSet
 
+from study_materials.views import StudyMaterialViewSet
 
 router = DefaultRouter()
 router.register("", StudyMaterialViewSet, basename="study-materials")

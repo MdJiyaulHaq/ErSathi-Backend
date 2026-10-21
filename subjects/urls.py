@@ -1,6 +1,7 @@
 from django.urls import include, path
-from .views import SubjectViewSet, ChapterViewSet
 from rest_framework_nested import routers
+
+from .views import ChapterViewSet, SubjectViewSet
 
 router = routers.DefaultRouter()
 router.register("", SubjectViewSet, basename="subjects")

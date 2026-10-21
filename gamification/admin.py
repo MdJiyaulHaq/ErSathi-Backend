@@ -1,6 +1,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
-from .models import Badge, UserBadge, Point, Leaderboard
+
+from .models import Badge, Leaderboard, Point, UserBadge
 
 
 @admin.register(Badge)
@@ -34,6 +35,7 @@ class PointAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         return False
+
 
 @admin.register(Leaderboard)
 class LeaderboardAdmin(admin.ModelAdmin):

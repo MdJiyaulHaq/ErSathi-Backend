@@ -1,13 +1,15 @@
 from django.shortcuts import render
-from rest_framework.viewsets import ModelViewSet
-from rest_framework.permissions import IsAuthenticated
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.viewsets import ModelViewSet
+
 from core.models import StudentProfile
 from core.serializers import StudentProfileSerializer
-from rest_framework.response import Response
-from rest_framework.decorators import action
+
 from .permissions import IsOwnerOrStaff
 
 
@@ -17,7 +19,7 @@ def home(request):
 
 
 class StudentProfileViewSet(ModelViewSet):
-    queryset = StudentProfile.objects.all()
+    queryset = StudentProfile.objects.select_related("user", "program")
     serializer_class = StudentProfileSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -25,14 +27,13 @@ class StudentProfileViewSet(ModelViewSet):
     search_fields = ["user__username", "user__email"]
     ordering_fields = ["user__date_joined", "user__first_name", "user__last_name"]
     ordering = ["user__date_joined"]
-    pagination_class = PageNumberPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return StudentProfile.objects.none()
         if self.request.user.is_staff:
-            return StudentProfile.objects.all()
-        return StudentProfile.objects.filter(user=self.request.user)
+            return super().get_queryset()
+        return super().get_queryset().filter(user=self.request.user)
 
     @action(detail=False, methods=["GET", "PUT", "PATCH", "OPTIONS"])
     def me(self, request):

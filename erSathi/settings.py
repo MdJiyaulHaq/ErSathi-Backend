@@ -25,6 +25,12 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
+if not DEBUG and not SECRET_KEY:
+    raise RuntimeError(
+        "SECRET_KEY is not set. Refusing to start with DEBUG=False — "
+        "set it via the environment (.env)."
+    )
+
 
 # ============================================================================
 # INSTALLED APPS
@@ -45,10 +51,8 @@ THIRD_PARTY_APPS = [
     "drf_spectacular",
     # Authentication
     "djoser",
-    "guardian",
     # Content Management
     "django_ckeditor_5",
-    "autoslug",
     "smart_selects",
     # API Tools
     "django_filters",
@@ -82,7 +86,6 @@ AUTH_USER_MODEL = "core.User"
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
-    "guardian.backends.ObjectPermissionBackend",
 ]
 
 # ============================================================================
@@ -91,13 +94,14 @@ AUTHENTICATION_BACKENDS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    # CORS must run before CommonMiddleware so redirects/errors also get headers
+    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
 ]
 
 if DEBUG:
@@ -141,6 +145,9 @@ DATABASES = {
         "PASSWORD": os.environ.get("DB_PASSWORD"),
         "HOST": os.environ.get("DB_HOST", "db"),
         "PORT": os.environ.get("DB_PORT", "5432"),
+        # Reuse connections across requests instead of paying a fresh
+        # Postgres handshake on every request.
+        "CONN_MAX_AGE": 60,
     }
 }
 
@@ -200,10 +207,21 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
+    # Only authentication by default — every viewset declares its own
+    # permission classes. DjangoModelPermissions is intentionally NOT a
+    # global default (DRF docs: it silently 403s write ops for users
+    # without model perms and is easy to misconfigure).
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
-        "rest_framework.permissions.DjangoModelPermissions",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "100/day",
+        "user": "1000/day",
+    },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
@@ -285,37 +303,78 @@ CKEDITOR_5_FILE_UPLOAD_PERMISSION = "staff"  # only admin staff can upload
 CKEDITOR_5_CONFIGS = {
     "default": {
         "toolbar": [
-            "heading", "|",
-            "bold", "italic", "underline", "strikethrough",
-            "fontSize", "fontColor", "fontBackgroundColor", "|",
-            "bulletedList", "numberedList", "todoList", "|",
-            "outdent", "indent", "blockQuote", "|",
-            "link", "insertTable", "codeBlock", "mediaEmbed",
-            "imageUpload", "horizontalLine", "|",
-            "undo", "redo", "sourceEditing",
+            "heading",
+            "|",
+            "bold",
+            "italic",
+            "underline",
+            "strikethrough",
+            "fontSize",
+            "fontColor",
+            "fontBackgroundColor",
+            "|",
+            "bulletedList",
+            "numberedList",
+            "todoList",
+            "|",
+            "outdent",
+            "indent",
+            "blockQuote",
+            "|",
+            "link",
+            "insertTable",
+            "codeBlock",
+            "mediaEmbed",
+            "imageUpload",
+            "horizontalLine",
+            "|",
+            "undo",
+            "redo",
+            "sourceEditing",
         ],
         "heading": {
             "options": [
-                {"model": "paragraph", "title": "Paragraph",
-                 "class": "ck-heading_paragraph"},
-                {"model": "heading2", "view": "h2", "title": "Heading 2",
-                 "class": "ck-heading_heading2"},
-                {"model": "heading3", "view": "h3", "title": "Heading 3",
-                 "class": "ck-heading_heading3"},
-                {"model": "heading4", "view": "h4", "title": "Heading 4",
-                 "class": "ck-heading_heading4"},
+                {
+                    "model": "paragraph",
+                    "title": "Paragraph",
+                    "class": "ck-heading_paragraph",
+                },
+                {
+                    "model": "heading2",
+                    "view": "h2",
+                    "title": "Heading 2",
+                    "class": "ck-heading_heading2",
+                },
+                {
+                    "model": "heading3",
+                    "view": "h3",
+                    "title": "Heading 3",
+                    "class": "ck-heading_heading3",
+                },
+                {
+                    "model": "heading4",
+                    "view": "h4",
+                    "title": "Heading 4",
+                    "class": "ck-heading_heading4",
+                },
             ]
         },
         "table": {
             "contentToolbar": [
-                "tableColumn", "tableRow", "mergeTableCells",
-                "tableProperties", "tableCellProperties",
+                "tableColumn",
+                "tableRow",
+                "mergeTableCells",
+                "tableProperties",
+                "tableCellProperties",
             ]
         },
         "image": {
             "toolbar": [
-                "imageTextAlternative", "toggleImageCaption",
-                "imageStyle:inline", "imageStyle:block", "imageStyle:side",
+                "imageTextAlternative",
+                "toggleImageCaption",
+                "imageStyle:inline",
+                "imageStyle:block",
+                "imageStyle:side",
             ]
         },
         "htmlSupport": {

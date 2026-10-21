@@ -1,5 +1,4 @@
 from rest_framework import permissions
-from guardian.shortcuts import get_perms
 
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -18,6 +17,25 @@ class IsOwnerOrReadOnly(permissions.BasePermission):
         return False
 
 
+def _owner_matches(obj, user):
+    """Return True if `user` owns `obj` via user/student/created_by fields.
+
+    `student` may point at a User (progress, attempts) or a StudentProfile
+    (likes) — unwrap profile-linked owners to the underlying User.
+    """
+    for field in ["user", "student", "created_by"]:
+        if not hasattr(obj, field):
+            continue
+        owner = getattr(obj, field)
+        if owner == user:
+            return True
+        # owner is a related profile object (e.g. StudentProfile) — compare its user
+        if getattr(owner, "user_id", None) == user.pk:
+            return True
+        return False
+    return False
+
+
 class IsOwnerOrStaff(permissions.BasePermission):
     """
     Allow access to admin users or the owner of an object.
@@ -26,10 +44,20 @@ class IsOwnerOrStaff(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         if request.user.is_staff:
             return True
+        return _owner_matches(obj, request.user)
 
-        for field in ["user", "student", "created_by"]:
-            if hasattr(obj, field):
-                return getattr(obj, field) == request.user
+
+class IsOwnerReadOnlyOrStaff(permissions.BasePermission):
+    """
+    Owners may read/create but never modify results — staff have full access.
+    Use for attempt/score data students must not tamper with.
+    """
+
+    def has_object_permission(self, request, view, obj):
+        if request.user.is_staff:
+            return True
+        if request.method in permissions.SAFE_METHODS:
+            return _owner_matches(obj, request.user)
         return False
 
 

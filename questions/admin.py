@@ -1,22 +1,29 @@
 from django.contrib import admin
-from django.forms.models import BaseInlineFormSet
 from django.core.exceptions import ValidationError
-from .models import Question, AnswerOption
+from django.forms.models import BaseInlineFormSet
+
+from .models import AnswerOption, Question
 
 
 class AnswerOptionInlineFormSet(BaseInlineFormSet):
     def clean(self):
         super().clean()
         valid_forms = [
-            form for form in self.forms
-            if not form.cleaned_data.get("DELETE", False) and form.cleaned_data.get("text")
+            form
+            for form in self.forms
+            if not form.cleaned_data.get("DELETE", False)
+            and form.cleaned_data.get("text")
         ]
         if len(valid_forms) != 4:
             raise ValidationError("Exactly 4 answer options are required.")
 
-        correct_answers = [form for form in valid_forms if form.cleaned_data.get("is_correct")]
+        correct_answers = [
+            form for form in valid_forms if form.cleaned_data.get("is_correct")
+        ]
         if len(correct_answers) != 1:
-            raise ValidationError("Exactly one answer option must be marked as correct.")
+            raise ValidationError(
+                "Exactly one answer option must be marked as correct."
+            )
 
 
 class AnswerOptionInline(admin.TabularInline):

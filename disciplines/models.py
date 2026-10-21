@@ -1,4 +1,5 @@
 from django.db import models
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
 
@@ -22,12 +23,15 @@ class Discipline(models.Model):
         AGRICULTURAL = "AGRI", _("Agricultural Engineering")
 
     name = models.CharField(
-        max_length=10,
-        choices=DisciplineChoices.choices,
-        unique=True
+        max_length=10, choices=DisciplineChoices.choices, unique=True
     )
     slug = models.SlugField(unique=True)
     description = models.TextField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            self.slug = slugify(self.get_name_display())
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.get_name_display()

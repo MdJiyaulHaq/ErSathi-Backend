@@ -1,6 +1,6 @@
 from django.db import models
-from django.utils.translation import gettext_lazy as _
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
 
 # subjects models
 
@@ -43,7 +43,9 @@ class Chapter(models.Model):
     chapter_number = models.PositiveIntegerField(unique=True)
     content = models.TextField()  # Rich text handled by CKEditor 5 in admin
     video_url = models.URLField(blank=True)
-    learning_objectives = models.TextField(blank=True)  # Rich text handled by CKEditor 5 in admin
+    learning_objectives = models.TextField(
+        blank=True
+    )  # Rich text handled by CKEditor 5 in admin
     estimated_duration_hours = models.PositiveIntegerField(
         help_text=_("Estimated time to complete in hours")
     )

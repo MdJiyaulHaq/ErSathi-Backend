@@ -19,16 +19,16 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
+from core.views import home
 
 admin.site.site_header = "Er Sathi Admin"
 admin.site.index_title = "Admin"
 
-from django.urls import path
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
-
-
-urlpatterns = [
-    path("admin/", admin.site.urls),
+# All API endpoints live under /api/v1/ — versioned namespace so future
+# breaking changes ship under /api/v2/ without touching consumers.
+api_v1_patterns = [
     path("", include("core.urls")),
     path("subjects/", include("subjects.urls")),
     path("study-materials/", include("study_materials.urls")),
@@ -41,11 +41,18 @@ urlpatterns = [
     path("likes/", include("likes.urls")),
     path("auth/", include("djoser.urls")),
     path("auth/", include("djoser.urls.jwt")),
+    # API documentation
+    path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
+]
+
+urlpatterns = [
+    path("admin/", admin.site.urls),
+    path("", home, name="home"),
+    # Admin-widget internals — not versioned, only used inside /admin/
     path("ckeditor5/", include("django_ckeditor_5.urls")),
     path("chaining/", include("smart_selects.urls")),
-    # API documentation
-    path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),
+    path("api/v1/", include(api_v1_patterns)),
 ]
 
 if settings.DEBUG:

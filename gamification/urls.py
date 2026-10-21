@@ -1,13 +1,9 @@
-from rest_framework_nested import routers
 from django.urls import include, path
-from .views import (
-    BadgeViewSet,
-    PointViewSet,
-    UserBadgeViewSet,
-    LeaderboardViewSet,
-)
 from rest_framework import viewsets
 from rest_framework.response import Response
+from rest_framework_nested import routers
+
+from .views import BadgeViewSet, LeaderboardViewSet, PointViewSet, UserBadgeViewSet
 
 router = routers.DefaultRouter()
 router.register(r"badges", BadgeViewSet, basename="badge")

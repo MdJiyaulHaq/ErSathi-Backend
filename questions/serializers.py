@@ -1,7 +1,9 @@
 from rest_framework import serializers
+
 from questions.models import Question
-from .models import AnswerOption
 from subjects.models import Chapter, Subject
+
+from .models import AnswerOption
 
 
 class QuestionSerializer(serializers.ModelSerializer):
@@ -53,7 +55,9 @@ class NestedAnswerOptionSerializer(serializers.ModelSerializer):
 
 class QuestionCreateSerializer(serializers.ModelSerializer):
     answer_options = NestedAnswerOptionSerializer(many=True, write_only=True)
-    answer_options_response = AnswerOptionSerializer(source="answeroption_set", many=True, read_only=True)
+    answer_options_response = AnswerOptionSerializer(
+        source="answeroption_set", many=True, read_only=True
+    )
 
     class Meta:
         model = Question

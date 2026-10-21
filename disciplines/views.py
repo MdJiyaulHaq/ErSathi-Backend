@@ -1,11 +1,13 @@
 from django.shortcuts import render
-from rest_framework import viewsets, permissions
-from rest_framework.filters import SearchFilter, OrderingFilter
 from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import permissions, viewsets
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
+
+from core.permissions import IsAcademicStaffOrReadOnly
+
 from .models import Discipline
 from .serializers import DisciplineSerializer
-from core.permissions import IsAcademicStaffOrReadOnly
 
 
 # Create your views here.

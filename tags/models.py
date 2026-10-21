@@ -1,7 +1,7 @@
-from django.utils.text import slugify
-from django.db import models
-from django.contrib.contenttypes.models import ContentType
 from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
+from django.db import models
+from django.utils.text import slugify
 
 # Create your models here.
 # tags models

@@ -25,15 +25,9 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Create/update the superuser; refuse defaults when DEBUG is off."""
-        username = (
-            options["username"]
-            or os.environ.get("SEED_ADMIN_USERNAME")
-            or "md"
-        )
+        username = options["username"] or os.environ.get("SEED_ADMIN_USERNAME") or "md"
         email = (
-            options["email"]
-            or os.environ.get("SEED_ADMIN_EMAIL")
-            or "md@ersathi.local"
+            options["email"] or os.environ.get("SEED_ADMIN_EMAIL") or "md@ersathi.local"
         )
         password = (
             options["password"]
@@ -43,9 +37,8 @@ class Command(BaseCommand):
 
         # Safety: default credentials must never reach a production database.
         # In prod, credentials must be provided explicitly via env/flags.
-        explicit = (
-            os.environ.get("SEED_ADMIN_USERNAME")
-            and os.environ.get("SEED_ADMIN_PASSWORD")
+        explicit = os.environ.get("SEED_ADMIN_USERNAME") and os.environ.get(
+            "SEED_ADMIN_PASSWORD"
         )
         if not settings.DEBUG and not explicit:
             raise CommandError(

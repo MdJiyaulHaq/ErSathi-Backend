@@ -2,7 +2,8 @@ from django import forms
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from django_ckeditor_5.widgets import CKEditor5Widget
-from .models import Subject, Chapter
+
+from .models import Chapter, Subject
 
 
 @admin.register(Subject)
@@ -38,5 +39,8 @@ class ChapterAdmin(admin.ModelAdmin):
     fieldsets = (
         (None, {"fields": ("subject", "title", "slug", "chapter_number")}),
         (_("Content"), {"fields": ("content", "video_url", "learning_objectives")}),
-        (_("Duration"), {"fields": ("estimated_duration_hours",), "classes": ("collapse",)}),
+        (
+            _("Duration"),
+            {"fields": ("estimated_duration_hours",), "classes": ("collapse",)},
+        ),
     )

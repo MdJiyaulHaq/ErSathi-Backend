@@ -1,15 +1,17 @@
-from django.shortcuts import render
-from rest_framework import viewsets, permissions
-from rest_framework.filters import SearchFilter, OrderingFilter
-from .models import Exam, ExamAttempt
-from .serializers import ExamSerializer, ExamAttemptSerializer
-from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework import status
-from django.utils import timezone
 from datetime import timedelta
-from core.permissions import IsAcademicStaffOrReadOnly, IsOwnerOrStaff
+
+from django.shortcuts import render
+from django.utils import timezone
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
+from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.response import Response
+
+from core.permissions import IsAcademicStaffOrReadOnly, IsOwnerReadOnlyOrStaff
+
+from .models import Exam, ExamAttempt
+from .serializers import ExamAttemptSerializer, ExamSerializer
 
 
 class ExamViewSet(viewsets.ModelViewSet):
@@ -25,7 +27,16 @@ class ExamViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
-    @action(detail=True, methods=["post"], url_path="start", url_name="start-exam")
+    # Starting an exam is a student action — the viewset's
+    # IsAcademicStaffOrReadOnly would 403 any POST, so the action
+    # needs its own permission override.
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="start",
+        url_name="start-exam",
+        permission_classes=[permissions.IsAuthenticated],
+    )
     def start_exam(self, request, pk=None):
         exam = self.get_object()
         user = request.user
@@ -45,6 +56,7 @@ class ExamViewSet(viewsets.ModelViewSet):
             student=user,
             start_time=start_time,
             end_time=end_time,
+            score=0,  # required field — graded later on submission
         )
 
         serializer = ExamAttemptSerializer(attempt)
@@ -52,13 +64,17 @@ class ExamViewSet(viewsets.ModelViewSet):
 
 
 class ExamAttemptViewSet(viewsets.ModelViewSet):
-    queryset = ExamAttempt.objects.all()
-    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    queryset = ExamAttempt.objects.select_related("exam", "exam__subject", "student")
+    permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
     serializer_class = ExamAttemptSerializer
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return ExamAttempt.objects.none()
+        qs = super().get_queryset()
+        exam_pk = self.kwargs.get("exam_pk")
+        if exam_pk is not None:
+            qs = qs.filter(exam_id=exam_pk)
         if self.request.user.is_staff:
-            return ExamAttempt.objects.all()
-        return ExamAttempt.objects.filter(student=self.request.user)
+            return qs
+        return qs.filter(student=self.request.user)

@@ -1,11 +1,13 @@
 from datetime import timedelta
-from django.db import models
-from subjects.models import Subject
-from core.models import User
-from questions.models import Question, AnswerOption
+
 from django.conf import settings
-from django.core.validators import MinValueValidator, MaxValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
 from django.utils import timezone
+
+from core.models import User
+from questions.models import AnswerOption, Question
+from subjects.models import Subject
 
 
 # assessments models

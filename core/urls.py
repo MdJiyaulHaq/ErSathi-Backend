@@ -1,6 +1,8 @@
 from django.urls import include, path
-from core import views
 from rest_framework_nested import routers
+
+from core import views
+
 from .views import StudentProfileViewSet
 
 app_name = "core"
@@ -10,6 +12,5 @@ router.register(
 )
 
 urlpatterns = [
-    path("", views.home, name="home"),
-    path("core/", include(router.urls)),
+    path("", include(router.urls)),
 ]

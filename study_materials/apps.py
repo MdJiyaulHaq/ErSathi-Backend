@@ -2,5 +2,5 @@ from django.apps import AppConfig
 
 
 class StudyMaterialsConfig(AppConfig):
-    default_auto_field = 'django.db.models.BigAutoField'
-    name = 'study_materials'
+    default_auto_field = "django.db.models.BigAutoField"
+    name = "study_materials"

@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from gamification.models import Badge, UserBadge, Point, Leaderboard
+from gamification.models import Badge, Leaderboard, Point, UserBadge
 
 
 class BadgeSerializer(serializers.ModelSerializer):

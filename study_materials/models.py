@@ -1,11 +1,12 @@
 # ersathi-backend/study_materials/models.py
 
-from django.db import models
 from django.conf import settings
-from django.utils.translation import gettext_lazy as _
-from subjects.models import Subject, Chapter
 from django.core.validators import FileExtensionValidator
+from django.db import models
+from django.utils.translation import gettext_lazy as _
 from smart_selects.db_fields import ChainedForeignKey
+
+from subjects.models import Chapter, Subject
 
 
 class StudyMaterial(models.Model):
@@ -39,10 +40,26 @@ class StudyMaterial(models.Model):
         validators=[
             FileExtensionValidator(
                 allowed_extensions=[
-                    "pdf", "doc", "docx", "odf", "odt", "txt",
-                    "jpg", "jpeg", "png", "svg",
-                    "ppt", "pptx", "xls", "xlsx", "csv",
-                    "mp4", "mov", "webm", "mp3", "wav",
+                    "pdf",
+                    "doc",
+                    "docx",
+                    "odf",
+                    "odt",
+                    "txt",
+                    "jpg",
+                    "jpeg",
+                    "png",
+                    "svg",
+                    "ppt",
+                    "pptx",
+                    "xls",
+                    "xlsx",
+                    "csv",
+                    "mp4",
+                    "mov",
+                    "webm",
+                    "mp3",
+                    "wav",
                 ]
             )
         ],

@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from progress.models import QuestionAttempt, ChapterProgress
+
+from progress.models import ChapterProgress, QuestionAttempt
 
 
 class ChapterProgressSerializer(serializers.ModelSerializer):
@@ -14,6 +15,7 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
             "completion_date",
             "last_accessed",
         ]
+        read_only_fields = ["student", "start_date", "completion_date", "last_accessed"]
 
 
 class QuestionAttemptSerializer(serializers.ModelSerializer):
@@ -27,3 +29,10 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
             "is_correct",
             "answered_at",
         ]
+        # is_correct is computed server-side — never trust the client.
+        read_only_fields = ["student", "is_correct", "answered_at"]
+
+    def create(self, validated_data):
+        selected = validated_data.get("selected_answer")
+        validated_data["is_correct"] = bool(selected and selected.is_correct)
+        return super().create(validated_data)

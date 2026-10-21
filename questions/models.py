@@ -1,9 +1,10 @@
+from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
-from django.conf import settings
-from subjects.models import Subject, Chapter
 from smart_selects.db_fields import ChainedForeignKey
-from django.core.validators import MinValueValidator
+
+from subjects.models import Chapter, Subject
 
 
 class Question(models.Model):

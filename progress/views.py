@@ -1,19 +1,23 @@
 from django.shortcuts import render
-from rest_framework import viewsets, permissions
-from rest_framework.response import Response
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework import permissions, viewsets
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
+
+from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff
 from progress.models import ChapterProgress, QuestionAttempt
+
 from .serializers import ChapterProgressSerializer, QuestionAttemptSerializer
-from core.permissions import IsOwnerOrStaff
 
 
 # Create your views here.
 class QuestionAttemptViewSet(viewsets.ModelViewSet):
-    queryset = QuestionAttempt.objects.all()
+    queryset = QuestionAttempt.objects.select_related(
+        "student", "question", "selected_answer"
+    )
     serializer_class = QuestionAttemptSerializer
-    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["question", "is_correct", "answered_at"]
     search_fields = ["student__username", "question__text"]
@@ -25,15 +29,15 @@ class QuestionAttemptViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return QuestionAttempt.objects.none()
         if self.request.user.is_staff:
-            return QuestionAttempt.objects.all()
-        return QuestionAttempt.objects.filter(student=self.request.user)
+            return super().get_queryset()
+        return super().get_queryset().filter(student=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(student=self.request.user)
 
 
 class ChapterProgressViewSet(viewsets.ModelViewSet):
-    queryset = ChapterProgress.objects.all()
+    queryset = ChapterProgress.objects.select_related("student", "chapter")
     serializer_class = ChapterProgressSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -47,8 +51,8 @@ class ChapterProgressViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return ChapterProgress.objects.none()
         if self.request.user.is_staff:
-            return ChapterProgress.objects.all()
-        return ChapterProgress.objects.filter(student=self.request.user)
+            return super().get_queryset()
+        return super().get_queryset().filter(student=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(student=self.request.user)

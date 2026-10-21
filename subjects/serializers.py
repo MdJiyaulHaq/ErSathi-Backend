@@ -1,5 +1,6 @@
 from rest_framework import serializers
-from subjects.models import Subject, Chapter
+
+from subjects.models import Chapter, Subject
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -33,4 +34,11 @@ class ChapterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         subject_id = self.context.get("subject_id")
+        if subject_id is None:
+            raise serializers.ValidationError(
+                {
+                    "subject": "Chapters must be created under a subject "
+                    "(/subjects/<id>/chapters/)."
+                }
+            )
         return Chapter.objects.create(subject_id=subject_id, **validated_data)

@@ -1,19 +1,21 @@
-from gamification.models import UserBadge, Badge, Point, Leaderboard
-from rest_framework import viewsets, permissions
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework.filters import SearchFilter, OrderingFilter
+from rest_framework import permissions, viewsets
+from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
-from .serializers import (
-    UserBadgeSerializer,
-    BadgeSerializer,
-    PointSerializer,
-    LeaderboardSerializer,
-)
+
 from core.permissions import IsAdminOrReadOnly, IsOwnerOrStaff
+from gamification.models import Badge, Leaderboard, Point, UserBadge
+
+from .serializers import (
+    BadgeSerializer,
+    LeaderboardSerializer,
+    PointSerializer,
+    UserBadgeSerializer,
+)
 
 
 class BadgeViewSet(viewsets.ModelViewSet):
-    queryset = Badge.objects.all()
+    queryset = Badge.objects.select_related("created_by")
     serializer_class = BadgeSerializer
     permission_classes = [permissions.IsAuthenticated, IsAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -28,7 +30,7 @@ class BadgeViewSet(viewsets.ModelViewSet):
 
 
 class UserBadgeViewSet(viewsets.ModelViewSet):
-    queryset = UserBadge.objects.all()
+    queryset = UserBadge.objects.select_related("user", "badge")
     serializer_class = UserBadgeSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -42,15 +44,15 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return UserBadge.objects.none()
         if self.request.user.is_staff:
-            return UserBadge.objects.all()
-        return UserBadge.objects.filter(user=self.request.user)
+            return super().get_queryset()
+        return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
 
 class PointViewSet(viewsets.ModelViewSet):
-    queryset = Point.objects.all()
+    queryset = Point.objects.select_related("user")
     serializer_class = PointSerializer
     permission_classes = [permissions.IsAuthenticated, IsAdminOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -64,15 +66,15 @@ class PointViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Point.objects.none()
         if self.request.user.is_staff:
-            return Point.objects.all()
-        return Point.objects.filter(user=self.request.user)
+            return super().get_queryset()
+        return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
 
 
 class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Leaderboard.objects.all()
+    queryset = Leaderboard.objects.select_related("user")
     serializer_class = LeaderboardSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]

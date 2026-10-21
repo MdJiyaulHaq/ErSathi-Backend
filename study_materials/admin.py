@@ -1,6 +1,7 @@
 # ersathi-backend/study_materials/admin.py
 
 from django.contrib import admin
+
 from .models import StudyMaterial
 
 

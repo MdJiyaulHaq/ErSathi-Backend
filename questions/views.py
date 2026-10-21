@@ -1,15 +1,17 @@
 from django.shortcuts import render
-from rest_framework import viewsets, permissions
 from django_filters.rest_framework import DjangoFilterBackend
-from .models import AnswerOption, Question
+from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.pagination import PageNumberPagination
+
+from core.permissions import IsAcademicStaffOrReadOnly
+
+from .models import AnswerOption, Question
 from .serializers import (
-    QuestionSerializer,
     AnswerOptionSerializer,
     QuestionCreateSerializer,
+    QuestionSerializer,
 )
-from rest_framework.pagination import PageNumberPagination
-from core.permissions import IsAcademicStaffOrReadOnly
 
 
 # Create your views here.
@@ -35,24 +37,20 @@ class QuestionViewSet(viewsets.ModelViewSet):
             return QuestionCreateSerializer
         return QuestionSerializer
 
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+    # Note: created_by is assigned inside QuestionCreateSerializer.create()
+    # from request context — do NOT also pass it via perform_create
+    # (would raise TypeError: multiple values for 'created_by').
 
 
 class AnswerOptionViewSet(viewsets.ModelViewSet):
-    queryset = AnswerOption.objects.all()
+    queryset = AnswerOption.objects.select_related("question")
     serializer_class = AnswerOptionSerializer
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
     filterset_fields = [
         "question",
-        "text",
         "is_correct",
-        "created_by",
     ]
-    ordering_fields = ["updated_at", "created_at"]
-    search_fields = ["text", "created_by"]
+    ordering_fields = ["id"]
+    search_fields = ["text", "question__text"]
     pagination_class = PageNumberPagination
-
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
