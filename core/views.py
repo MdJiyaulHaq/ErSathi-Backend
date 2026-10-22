@@ -19,7 +19,9 @@ def home(request):
 
 
 class StudentProfileViewSet(ModelViewSet):
-    queryset = StudentProfile.objects.select_related("user", "program")
+    queryset = StudentProfile.objects.select_related(
+        "user", "program", "program__field"
+    )
     serializer_class = StudentProfileSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]

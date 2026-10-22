@@ -30,6 +30,10 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 class StudentProfileSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
+    program_name = serializers.CharField(source="program.name", read_only=True)
+    field_name = serializers.CharField(
+        source="program.field.name", read_only=True
+    )
 
     class Meta:
         model = StudentProfile
@@ -40,6 +44,8 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             "last_name",
             "university",
             "program",
+            "program_name",
+            "field_name",
             "phone",
             "bio",
             "date_of_birth",

@@ -29,6 +29,8 @@ class QuestionViewSet(viewsets.ModelViewSet):
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filterset_fields = [
         "chapter",
+        "chapter__subject",
+        "chapter__subject__programs",
         "topic",
         "question_type",
         "difficulty",
@@ -58,6 +60,42 @@ class QuestionViewSet(viewsets.ModelViewSet):
         if self.action == "create":
             return QuestionCreateSerializer
         return QuestionSerializer
+
+    @action(detail=False, methods=["get"])
+    def practice(self, request):
+        """Random published draw scoped to the student's program.
+
+        ?count=N (1-50, default 10) plus optional &subject=<id> /
+        &chapter=<id> narrowing for subject-wise and chapter-wise
+        practice. Uniform random for now; mastery-weighted draw is a
+        follow-up once SkillMastery data matures.
+        Users who skipped stream selection get the full published bank.
+        """
+        try:
+            count = int(request.query_params.get("count", 10))
+        except ValueError:
+            count = 10
+        count = max(1, min(50, count))
+
+        qs = self.get_queryset().filter(status=Question.Status.PUBLISHED)
+
+        profile = getattr(request.user, "student_profile", None)
+        if profile is not None:
+            # M2M join can duplicate rows for cross-listed subjects.
+            qs = qs.filter(
+                chapter__subject__programs=profile.program
+            ).distinct()
+
+        subject_id = request.query_params.get("subject")
+        if subject_id:
+            qs = qs.filter(chapter__subject_id=subject_id)
+        chapter_id = request.query_params.get("chapter")
+        if chapter_id:
+            qs = qs.filter(chapter_id=chapter_id)
+
+        questions = qs.order_by("?")[:count]
+        serializer = self.get_serializer(questions, many=True)
+        return Response(serializer.data)
 
     # Note: created_by is assigned inside QuestionCreateSerializer.create()
     # from request context — do NOT also pass it via perform_create.
