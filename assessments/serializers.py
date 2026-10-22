@@ -1,46 +1,156 @@
 from rest_framework import serializers
 
-from .models import Exam, ExamAttempt
+from .models import (
+    Exam,
+    ExamAttempt,
+    ExamSection,
+    SectionItem,
+    SectionPool,
+)
+
+
+class SectionItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SectionItem
+        fields = ["id", "question", "position", "marks_override"]
+
+
+class SectionPoolSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SectionPool
+        fields = [
+            "id",
+            "chapters",
+            "topics",
+            "difficulty",
+            "question_type",
+            "draw_count",
+            "marks_per_question",
+        ]
+
+
+class ExamSectionSerializer(serializers.ModelSerializer):
+    items = SectionItemSerializer(many=True, read_only=True)
+    pools = SectionPoolSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ExamSection
+        fields = [
+            "id",
+            "exam",
+            "title",
+            "instructions",
+            "position",
+            "kind",
+            "shuffle_questions",
+            "items",
+            "pools",
+        ]
+        read_only_fields = ["exam"]
 
 
 class ExamSerializer(serializers.ModelSerializer):
+    sections = ExamSectionSerializer(many=True, read_only=True)
+    is_open = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Exam
         fields = [
             "id",
             "title",
             "description",
-            "subject",
             "exam_type",
-            "created_by",
+            "program",
             "duration",
-            "passing_score",
+            "pass_score",
+            "scoring_rule",
+            "negative_fraction",
+            "feedback_mode",
+            "shuffle_options",
+            "max_attempts",
+            "opens_at",
+            "closes_at",
+            "sections",
+            "is_open",
+            "created_by",
+            "created_at",
+            "updated_at",
         ]
-        read_only_fields = ["created_at", "created_by", "start_date", "end_date"]
-        extra_kwargs = {
-            "title": {"required": True},
-            "description": {"required": False},
-            "subject": {"required": True},
-            "duration": {"required": True},
-            "passing_score": {"required": True},
+        read_only_fields = ["created_by", "created_at", "updated_at"]
+
+
+class PaperOptionSerializer(serializers.Serializer):
+    """Answer options as the student sees them — NO correctness leak."""
+
+    id = serializers.IntegerField()
+    text = serializers.CharField()
+
+
+class PaperQuestionSerializer(serializers.Serializer):
+    """One frozen question on the paper, options in frozen display order."""
+
+    slot = serializers.IntegerField()
+    marks = serializers.DecimalField(max_digits=6, decimal_places=2)
+    question_id = serializers.IntegerField()
+    question_type = serializers.CharField(source="question.question_type")
+    difficulty = serializers.CharField(source="question.difficulty")
+    text = serializers.CharField(source="question.text")
+    options = serializers.SerializerMethodField()
+    selected_option = serializers.IntegerField(
+        source="selected_option_id", allow_null=True
+    )
+    answered_at = serializers.DateTimeField(allow_null=True)
+    time_taken = serializers.IntegerField(allow_null=True)
+    # graded only — revealed after submit
+    is_correct = serializers.BooleanField(allow_null=True)
+    marks_awarded = serializers.DecimalField(
+        max_digits=6, decimal_places=2, allow_null=True
+    )
+
+    def get_options(self, item):
+        by_id = {
+            option["id"]: option
+            for option in item.question.options.values("id", "text")
         }
-        # `title` already enforces model-level uniqueness — a (title, subject)
-        # UniqueTogetherValidator would be redundant and misleading.
+        return [
+            PaperOptionSerializer(by_id[option_id]).data
+            for option_id in item.shuffled_option_ids
+            if option_id in by_id
+        ]
 
 
 class ExamAttemptSerializer(serializers.ModelSerializer):
-    exam = ExamSerializer(read_only=True)
-    student = serializers.StringRelatedField(read_only=True)
+    total_marks = serializers.ReadOnlyField()
+    score_percentage = serializers.ReadOnlyField()
+    paper = serializers.SerializerMethodField()
 
     class Meta:
         model = ExamAttempt
-        fields = ["id", "student", "exam", "start_time", "end_time", "score", "status"]
-        # score/status are server-controlled — students must not self-grade.
-        read_only_fields = [
-            "student",
-            "exam",
-            "start_time",
-            "end_time",
-            "score",
+        fields = [
+            "id",
+            "attempt_no",
+            "mode",
             "status",
+            "started_at",
+            "deadline",
+            "submitted_at",
+            "raw_score",
+            "total_marks",
+            "score_percentage",
+            "paper",
         ]
+        read_only_fields = fields
+
+    def get_paper(self, attempt):
+        items = attempt.paper.select_related("question").prefetch_related(
+            "question__options"
+        )
+        return PaperQuestionSerializer(items, many=True).data
+
+
+class AnswerInputSerializer(serializers.Serializer):
+    slot = serializers.IntegerField()
+    selected_option = serializers.IntegerField(allow_null=True)
+    time_taken = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0
+    )

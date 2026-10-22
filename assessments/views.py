@@ -1,33 +1,45 @@
-from datetime import timedelta
-
-from django.utils import timezone
+from django.core.exceptions import ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from core.permissions import IsAcademicStaffOrReadOnly, IsOwnerReadOnlyOrStaff
+from core.permissions import IsAcademicStaffOrReadOnly, IsOwnerOrStaff
+from questions.models import AnswerOption
 
-from .models import Exam, ExamAttempt
-from .serializers import ExamAttemptSerializer, ExamSerializer
+from .models import Exam, ExamAttempt, ExamSection
+from .serializers import (
+    AnswerInputSerializer,
+    ExamAttemptSerializer,
+    ExamSectionSerializer,
+    ExamSerializer,
+)
 
 
 class ExamViewSet(viewsets.ModelViewSet):
-    queryset = Exam.objects.all()
+    queryset = (
+        Exam.objects.select_related("program", "created_by")
+        .prefetch_related(
+            "sections__items", "sections__pools__chapters", "sections__pools__topics"
+        )
+    )
     serializer_class = ExamSerializer
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filter_backends = [SearchFilter, OrderingFilter, DjangoFilterBackend]
-    search_fields = ["title", "exam_type", "subject__name"]
-    ordering_fields = ["start_date", "created_at"]
-    ordering = ["start_date", "passing_score", "duration", "created_at"]
+    filterset_fields = ["exam_type", "program", "pass_score"]
+    search_fields = ["title", "description"]
+    ordering_fields = ["created_at", "opens_at", "closes_at", "duration"]
+    ordering = ["-created_at"]
+    pagination_class = PageNumberPagination
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
 
     # Starting an exam is a student action — the viewset's
     # IsAcademicStaffOrReadOnly would 403 any POST, so the action
-    # needs its own permission override.
+    # carries its own permission override.
     @action(
         detail=True,
         methods=["post"],
@@ -35,42 +47,56 @@ class ExamViewSet(viewsets.ModelViewSet):
         url_name="start-exam",
         permission_classes=[permissions.IsAuthenticated],
     )
-    def start_exam(self, request, pk=None):
+    def start(self, request, pk=None):
+        """Create an attempt; the paper is drawn and frozen from a seed."""
         exam = self.get_object()
-        user = request.user
-
-        # Check if the user has already attempted this exam
-        if ExamAttempt.objects.filter(exam=exam, student=user).exists():
+        mode = request.data.get("mode", exam.feedback_mode)
+        if mode not in {choice for choice, _ in Exam.FeedbackMode.choices}:
             return Response(
-                {"detail": "You have already attempted this exam."},
+                {"mode": "Invalid feedback mode."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-
-        start_time = timezone.now()
-        end_time = start_time + timedelta(minutes=exam.duration)
-
-        attempt = ExamAttempt.objects.create(
-            exam=exam,
-            student=user,
-            start_time=start_time,
-            end_time=end_time,
-            score=0,  # required field — graded later on submission
-        )
-
+        try:
+            attempt = exam.start_attempt(request.user, mode=mode)
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
         serializer = ExamAttemptSerializer(attempt)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
+class ExamSectionViewSet(viewsets.ModelViewSet):
+    """Staff CRUD for exam sections, nested under their exam."""
+
+    queryset = ExamSection.objects.select_related("exam").prefetch_related(
+        "items__question", "pools__chapters", "pools__topics"
+    )
+    serializer_class = ExamSectionSerializer
+    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["kind"]
+    ordering_fields = ["position"]
+    ordering = ["position"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if getattr(self, "swagger_fake_view", False):
+            return ExamSection.objects.none()
+        exam_pk = self.kwargs.get("exam_pk")
+        if exam_pk is not None:
+            qs = qs.filter(exam_id=exam_pk)
+        return qs
+
+    def perform_create(self, serializer):
+        serializer.save(exam_id=self.kwargs["exam_pk"])
+
+
 class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
-    """Attempts are created exclusively via POST /exams/<pk>/start/.
+    """Attempts are created exclusively via POST /exams/<pk>/start/."""
 
-    Every field is server-controlled — there is no legitimate client
-    create/update path, so the viewset exposes only list/retrieve.
-    Staff manage attempts via the admin.
-    """
-
-    queryset = ExamAttempt.objects.select_related("exam", "exam__subject", "student")
-    permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
+    queryset = ExamAttempt.objects.select_related("exam", "user").prefetch_related(
+        "paper__question__options"
+    )
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     serializer_class = ExamAttemptSerializer
 
     def get_queryset(self):
@@ -82,4 +108,44 @@ class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
             qs = qs.filter(exam_id=exam_pk)
         if self.request.user.is_staff:
             return qs
-        return qs.filter(student=self.request.user)
+        return qs.filter(user=self.request.user)
+
+    @action(detail=True, methods=["post"])
+    def answer(self, request, exam_pk=None, pk=None):
+        """Record the answer for one paper slot."""
+        attempt = self.get_object()
+        serializer = AnswerInputSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        option = None
+        option_id = serializer.validated_data.get("selected_option")
+        if option_id is not None:
+            option = AnswerOption.objects.filter(pk=option_id).first()
+            if option is None:
+                return Response(
+                    {"selected_option": "No such option."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        try:
+            item, is_correct = attempt.record_answer(
+                slot=serializer.validated_data["slot"],
+                selected_option=option,
+                time_taken=serializer.validated_data.get("time_taken"),
+            )
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        data = {"slot": item.slot, "answered_at": item.answered_at}
+        if is_correct is not None:
+            # tutor mode: immediate correctness feedback
+            data["is_correct"] = is_correct
+        return Response(data)
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, exam_pk=None, pk=None):
+        """Grade the frozen paper and complete the attempt."""
+        attempt = self.get_object()
+        try:
+            attempt.submit()
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        serializer = ExamAttemptSerializer(attempt)
+        return Response(serializer.data)

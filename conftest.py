@@ -136,6 +136,33 @@ def published_question(draft_question, reviewer1, reviewer2):
     return draft_question
 
 
+def _publish(question, reviewer1, reviewer2):
+    question.submit_for_review()
+    question.record_review(
+        reviewer=reviewer1, step=1, decision=QuestionReview.Decision.APPROVED
+    )
+    question.record_review(
+        reviewer=reviewer2, step=2, decision=QuestionReview.Decision.APPROVED
+    )
+    return question
+
+
+@pytest.fixture
+def published_questions(chapter, author, reviewer1, reviewer2):
+    """Three published questions in one chapter — enough for pool draws."""
+    questions = []
+    for i, text in enumerate(
+        ["Published Q1?", "Published Q2?", "Published Q3?"], start=1
+    ):
+        q = Question.objects.create(
+            chapter=chapter, text=text, marks=2, created_by=author
+        )
+        AnswerOption.objects.create(question=q, text="correct", is_correct=True)
+        AnswerOption.objects.create(question=q, text="wrong")
+        questions.append(_publish(q, reviewer1, reviewer2))
+    return questions
+
+
 @pytest.fixture
 def question_with_options(question):
     options = [
