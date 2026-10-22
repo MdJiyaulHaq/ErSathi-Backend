@@ -84,6 +84,7 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
         source="content_type.model", read_only=True
     )
     target_label = serializers.SerializerMethodField()
+    target_context = serializers.SerializerMethodField()
     # Write-only alias so clients send {'model': 'question', ...}
     # instead of knowing ContentType ids.
     model = serializers.CharField(
@@ -102,6 +103,7 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
             "object_id",
             "target_model",
             "target_label",
+            "target_context",
             "created_at",
         ]
         read_only_fields = ["user", "created_at"]
@@ -125,11 +127,32 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
         return attrs
 
     def get_target_label(self, obj):
-        return (
-            str(obj.content_object)
-            if obj.content_object
-            else f"#{obj.object_id}"
-        )
+        o = obj.content_object
+        if o is None:
+            return f"#{obj.object_id}"
+        if obj.content_type.model == "question":
+            # Question.__str__ prefixes "[type]" — the row wants the stem.
+            return o.text
+        return str(o)
+
+    def get_target_context(self, obj):
+        """Where the target belongs — e.g. 'Physics · Chapter 3'.
+        None when there's nothing useful to show."""
+        o = obj.content_object
+        if o is None:
+            return None
+        model = obj.content_type.model
+        if model == "question":
+            chapter = getattr(o, "chapter", None)
+            subject = getattr(chapter, "subject", None)
+            if chapter and subject:
+                return f"{subject.name} · Chapter {chapter.chapter_number}"
+            if chapter:
+                return f"Chapter {chapter.chapter_number}"
+        if model == "chapter":
+            subject = getattr(o, "subject", None)
+            return subject.name if subject else None
+        return None
 
 
 class CommentSerializer(serializers.ModelSerializer):

@@ -49,7 +49,8 @@ class TestLikes:
         api.force_authenticate(staff_user)
         response = api.get("/api/v1/likes/")
         assert response.status_code == 200
-        assert response.data["count"] == 1
+        # Personal queue — staff see their own likes, not everyone's.
+        assert response.data["count"] == 0
 
 
 class TestUserNote:
@@ -192,7 +193,8 @@ class TestBookmarkedItem:
 
         api.force_authenticate(staff_user)
         response = api.get("/api/v1/bookmarks/")
-        assert response.data["count"] == 2
+        # Personal queue — staff see only their own bookmark.
+        assert response.data["count"] == 1
 
 
 class TestComment:

@@ -57,10 +57,9 @@ class LikedItemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return LikedItem.objects.none()
-        qs = super().get_queryset()
-        if self.request.user.is_staff:
-            return qs
-        return qs.filter(user=self.request.user)
+        # Personal queue — staff get their own likes too; browsing
+        # other users' data belongs in the admin, not this API.
+        return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -125,10 +124,8 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return BookmarkedItem.objects.none()
-        qs = super().get_queryset()
-        if self.request.user.is_staff:
-            return qs
-        return qs.filter(user=self.request.user)
+        # Personal queue — see LikedItemViewSet.get_queryset.
+        return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
         # content_type resolves in validate() — after run_validators —
@@ -189,10 +186,8 @@ class UserNoteViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return UserNote.objects.none()
-        qs = super().get_queryset()
-        if self.request.user.is_staff:
-            return qs
-        return qs.filter(user=self.request.user)
+        # Personal queue — see LikedItemViewSet.get_queryset.
+        return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
