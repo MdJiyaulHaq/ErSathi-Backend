@@ -17,11 +17,12 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
 from django.utils import timezone
 
+from core.mixins import UuidPrimaryKeyModel
 from questions.models import AnswerOption, Question
 from taxonomy.models import Program
 
 
-class Exam(models.Model):
+class Exam(UuidPrimaryKeyModel):
     class ExamType(models.TextChoices):
         MOCK_TEST = "MOCK", "Mock Test"
         SUBJECT_TEST = "SUBJECT", "Subject Test"
@@ -324,7 +325,7 @@ class SectionPool(models.Model):
         return f"Pool for {self.section.title} (draw {self.draw_count})"
 
 
-class ExamAttempt(models.Model):
+class ExamAttempt(UuidPrimaryKeyModel):
     class Status(models.TextChoices):
         IN_PROGRESS = "in_progress", "In progress"
         COMPLETED = "completed", "Completed"

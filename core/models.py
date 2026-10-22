@@ -4,12 +4,13 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
+from core.mixins import UuidPrimaryKeyModel
 from taxonomy.models import Program
 
 # core models
 
 
-class User(AbstractUser):
+class User(UuidPrimaryKeyModel, AbstractUser):
     username = models.CharField(
         _("username"),
         max_length=150,
@@ -110,7 +111,7 @@ class StudentProfile(models.Model):
         verbose_name_plural = _("student profiles")
 
 
-class Notification(models.Model):
+class Notification(UuidPrimaryKeyModel):
     class NotificationType(models.TextChoices):
         EXAM = "EXAM", "Exam"
         MATERIAL = "STUDY_MATERIAL", "Study Material"

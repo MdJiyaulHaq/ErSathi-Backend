@@ -12,6 +12,8 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.text import slugify
 
+from core.mixins import UuidPrimaryKeyModel
+
 
 class Tag(models.Model):
     label = models.CharField(max_length=100, unique=True)
@@ -46,7 +48,7 @@ class TaggedItem(models.Model):
         return f"{self.tag} on {self.content_type.model}#{self.object_id}"
 
 
-class LikedItem(models.Model):
+class LikedItem(UuidPrimaryKeyModel):
     """A user's like on any model instance.
 
     Owned by User directly — the old StudentProfile FK was the one
@@ -73,7 +75,7 @@ class LikedItem(models.Model):
         return f"{self.user} liked {self.content_object}"
 
 
-class UserNote(models.Model):
+class UserNote(UuidPrimaryKeyModel):
     """A student's personal note attached to a question or a topic.
 
     Mirrors UWorld's "My Notebook" — one cheap table, high retention value.
@@ -126,7 +128,7 @@ class UserNote(models.Model):
         return f"Note by {self.user} on {target}"
 
 
-class FlaggedItem(models.Model):
+class FlaggedItem(UuidPrimaryKeyModel):
     """A user's report on any content object — broken questions,
     wrong answers, typos, inappropriate material.
 
@@ -185,7 +187,7 @@ class FlaggedItem(models.Model):
         return f"{self.user} flagged {self.content_type.model}#{self.object_id}"
 
 
-class BookmarkedItem(models.Model):
+class BookmarkedItem(UuidPrimaryKeyModel):
     """A user's saved-for-later marker on any content object.
 
     Distinct from LikedItem: a like is a signal of approval (feeds
@@ -213,7 +215,7 @@ class BookmarkedItem(models.Model):
         return f"{self.user} bookmarked {self.content_type.model}#{self.object_id}"
 
 
-class Comment(models.Model):
+class Comment(UuidPrimaryKeyModel):
     """A discussion comment on any content object, with one level of
     threading via `parent` (replies to replies flatten onto the parent).
 

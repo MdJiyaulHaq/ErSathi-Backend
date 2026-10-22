@@ -21,6 +21,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from core.mixins import UuidPrimaryKeyModel
 from questions.models import AnswerOption, Question
 from taxonomy.models import Chapter, Topic
 
@@ -59,7 +60,7 @@ class ChapterProgress(models.Model):
         super().save(*args, **kwargs)
 
 
-class PracticeSession(models.Model):
+class PracticeSession(UuidPrimaryKeyModel):
     """One practice sitting — groups attempts into a session.
 
     The exam engine has ExamAttempt; practice had no equivalent, so a
