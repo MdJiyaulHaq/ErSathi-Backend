@@ -27,6 +27,15 @@ class TestStudentProfileSerializer:
         assert profile.user_id == student_profile.user_id != 999
         assert profile.bio == "hi"
 
+    def test_avatar_is_serialized(self, student_profile):
+        """Avatar field is exposed (None without an upload, URL after)."""
+        data = StudentProfileSerializer(student_profile).data
+        assert "avatar" in data and data["avatar"] is None
+
+        student_profile.avatar = "avatars/test.jpg"
+        data = StudentProfileSerializer(student_profile).data
+        assert data["avatar"].endswith("avatars/test.jpg")
+
 
 class TestOwnerReadOnlyOrStaff:
     """Attempts/scores: owners read, staff manage, nobody else touches."""
