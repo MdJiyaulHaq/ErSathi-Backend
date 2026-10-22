@@ -12,6 +12,9 @@ from progress.services import record_practice_answer
 
 class ChapterProgressSerializer(serializers.ModelSerializer):
     chapter_title = serializers.CharField(source="chapter.title", read_only=True)
+    chapter_number = serializers.IntegerField(
+        source="chapter.chapter_number", read_only=True
+    )
 
     class Meta:
         model = ChapterProgress
@@ -20,6 +23,7 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
             "user",
             "chapter",
             "chapter_title",
+            "chapter_number",
             "completion_percentage",
             "start_date",
             "completion_date",

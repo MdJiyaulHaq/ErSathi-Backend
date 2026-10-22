@@ -13,6 +13,9 @@ router = routers.DefaultRouter()
 router.register("fields", FieldViewSet, basename="fields")
 router.register("programs", ProgramViewSet, basename="programs")
 router.register("subjects", SubjectViewSet, basename="subjects")
+# Flat chapters route for deep links (/practice?chapter=N) — the
+# nested /subjects/<id>/chapters/ route stays for browsing.
+router.register("chapters", ChapterViewSet, basename="chapters")
 
 subject_router = routers.NestedDefaultRouter(router, "subjects", lookup="subject")
 subject_router.register("chapters", ChapterViewSet, basename="subject-chapters")

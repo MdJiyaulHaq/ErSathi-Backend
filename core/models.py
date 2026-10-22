@@ -52,6 +52,14 @@ class StudentProfile(models.Model):
         related_name="students",
     )
 
+    show_feedback_immediately = models.BooleanField(
+        _("instant feedback"),
+        default=True,
+        help_text=_(
+            "Practice: show correct/incorrect after each question "
+            "(on) or reveal the scorecard only at session end (off)."
+        ),
+    )
     phone = models.CharField(
         max_length=20,
         validators=[
