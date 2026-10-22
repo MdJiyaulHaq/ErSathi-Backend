@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from gamification.models import Badge, Leaderboard, Point, UserBadge
+from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
 
 
 class BadgeSerializer(serializers.ModelSerializer):
@@ -32,8 +32,17 @@ class UserBadgeSerializer(serializers.ModelSerializer):
 class PointSerializer(serializers.ModelSerializer):
     class Meta:
         model = Point
-        fields = ["id", "user", "value", "reason", "type", "created_at"]
-        read_only_fields = ["created_at"]
+        fields = [
+            "id",
+            "user",
+            "value",
+            "reason",
+            "type",
+            "content_type",
+            "object_id",
+            "created_at",
+        ]
+        read_only_fields = ["user", "created_at"]
         extra_kwargs = {
             # writable for staff (award-to-others); defaults to request.user
             "user": {"required": False},
@@ -47,3 +56,10 @@ class LeaderboardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Leaderboard
         fields = ["id", "user", "total_points", "last_updated"]
+
+
+class StreakSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Streak
+        fields = ["id", "user", "current_count", "longest_count", "last_active_date"]
+        read_only_fields = fields

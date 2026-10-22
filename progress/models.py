@@ -1,3 +1,19 @@
+"""Learner state: reading progress, practice history, skill mastery,
+and spaced-repetition scheduling.
+
+Design notes:
+- ChapterProgress tracks content consumption per chapter.
+- QuestionAttempt is an APPEND-ONLY practice log — the old
+  unique(student, question) blocked re-answering forever; prep platforms
+  live on repeat practice.
+- SkillMastery is a derived per-(user, topic) state (Khan-style levels).
+- ReviewCard/ReviewLog implement SM-2 scheduling (Anki's proven shape) —
+  a question answered in practice schedules its card.
+- All learner rows are owned by User directly (never StudentProfile).
+"""
+
+from datetime import timedelta
+
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -5,13 +21,11 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from questions.models import AnswerOption, Question
-from taxonomy.models import Chapter
-
-# progress models
+from taxonomy.models import Chapter, Topic
 
 
 class ChapterProgress(models.Model):
-    student = models.ForeignKey(
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="chapter_progress",
@@ -27,7 +41,7 @@ class ChapterProgress(models.Model):
     last_accessed = models.DateTimeField(auto_now=True)
 
     class Meta:
-        unique_together = ["student", "chapter"]
+        unique_together = ["user", "chapter"]
         verbose_name = _("chapter progress")
         verbose_name_plural = _("chapter progress")
 
@@ -36,7 +50,7 @@ class ChapterProgress(models.Model):
         return self.completion_percentage == 100
 
     def __str__(self):
-        return f"{self.student.get_full_name()} - {self.chapter}"
+        return f"{self.user.get_full_name()} - {self.chapter}"
 
     def save(self, *args, **kwargs):
         if self.completion_percentage == 100 and not self.completion_date:
@@ -45,7 +59,13 @@ class ChapterProgress(models.Model):
 
 
 class QuestionAttempt(models.Model):
-    student = models.ForeignKey(
+    """Append-only practice answer log — repetition is the point."""
+
+    class Source(models.TextChoices):
+        PRACTICE = "practice", _("Practice")
+        REVIEW = "review", _("Spaced-repetition review")
+
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="question_attempts",
@@ -61,6 +81,12 @@ class QuestionAttempt(models.Model):
         related_name="attempts",
     )
     is_correct = models.BooleanField()
+    source = models.CharField(
+        max_length=10,
+        choices=Source.choices,
+        default=Source.PRACTICE,
+        db_index=True,
+    )
     answered_at = models.DateTimeField(auto_now_add=True)
     time_taken = models.PositiveIntegerField(
         help_text=_("Time taken in seconds"),
@@ -71,11 +97,149 @@ class QuestionAttempt(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ["-answered_at"]
         verbose_name = _("question attempt")
         verbose_name_plural = _("question attempts")
-        unique_together = ["student", "question"]
+        indexes = [models.Index(fields=["user", "question"])]
 
     def __str__(self):
-        correctness = "✔️" if self.is_correct else "❌"
-        return f"{self.student.get_full_name()} - {self.question} [{correctness}]"
+        correctness = "correct" if self.is_correct else "wrong"
+        return f"{self.user.get_full_name()} - {self.question} [{correctness}]"
+
+
+class SkillMastery(models.Model):
+    """Derived per-(user, topic) mastery state — Khan-style levels.
+
+    Updated by progress.services after every practice answer on a
+    topic-tagged question. Points accrue toward 100 per skill.
+    """
+
+    class Level(models.TextChoices):
+        NOT_STARTED = "not_started", _("Not started")
+        ATTEMPTED = "attempted", _("Attempted")
+        FAMILIAR = "familiar", _("Familiar")
+        PROFICIENT = "proficient", _("Proficient")
+        MASTERED = "mastered", _("Mastered")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="skill_mastery",
+    )
+    topic = models.ForeignKey(
+        Topic, on_delete=models.CASCADE, related_name="masteries"
+    )
+    level = models.CharField(
+        max_length=15, choices=Level.choices, default=Level.NOT_STARTED
+    )
+    mastery_points = models.PositiveSmallIntegerField(
+        default=0, validators=[MaxValueValidator(100)]
+    )
+    questions_attempted = models.PositiveIntegerField(default=0)
+    questions_correct = models.PositiveIntegerField(default=0)
+    last_reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ["user", "topic"]
+        verbose_name = _("skill mastery")
+        verbose_name_plural = _("skill mastery")
+        ordering = ["-last_reviewed_at"]
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} — {self.topic} ({self.level})"
+
+
+class ReviewCard(models.Model):
+    """SM-2 scheduling state for one (user, question) pair.
+
+    Every answered question gets a card automatically; due cards resurface
+    as spaced-repetition review. Anki's proven model.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="review_cards",
+    )
+    question = models.ForeignKey(
+        Question, on_delete=models.CASCADE, related_name="review_cards"
+    )
+    due_at = models.DateTimeField(default=timezone.now, db_index=True)
+    interval_days = models.PositiveIntegerField(default=0)
+    ease_factor = models.FloatField(default=2.5)
+    reps = models.PositiveIntegerField(default=0)
+    lapses = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ["user", "question"]
+        verbose_name = _("review card")
+        verbose_name_plural = _("review cards")
+        ordering = ["due_at"]
+
+    def __str__(self):
+        return f"Card for {self.user}: {self.question} (due {self.due_at:%Y-%m-%d})"
+
+    def apply_review(self, *, rating):
+        """SM-2: rating 0-2 lapses the card; 3 (hard), 4 (good), 5 (easy)
+        grow the interval by the ease factor."""
+        if rating < 3:
+            self.lapses += 1
+            self.reps = 0
+            self.interval_days = 1
+        else:
+            q = rating
+            self.ease_factor = max(
+                1.3, self.ease_factor + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))
+            )
+            self.reps += 1
+            if self.reps == 1:
+                self.interval_days = 1
+            elif self.reps == 2:
+                self.interval_days = 6
+            else:
+                self.interval_days = max(
+                    1, round(self.interval_days * self.ease_factor)
+                )
+        self.due_at = timezone.now() + timedelta(days=self.interval_days)
+        self.save()
+
+
+class ReviewLog(models.Model):
+    """Immutable history of every review — the FSRS-upgrade path (the
+    algorithm trains on exactly this shape)."""
+
+    class Source(models.TextChoices):
+        PRACTICE = "practice", _("Practice")
+        REVIEW = "review", _("Spaced-repetition review")
+
+    card = models.ForeignKey(
+        ReviewCard, on_delete=models.CASCADE, related_name="logs"
+    )
+    rating = models.PositiveSmallIntegerField(
+        help_text=_("SM-2 rating: 0-2 lapse, 3 hard, 4 good, 5 easy")
+    )
+    is_correct = models.BooleanField()
+    selected_option = models.ForeignKey(
+        AnswerOption,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="review_logs",
+    )
+    time_taken = models.PositiveIntegerField(null=True, blank=True)
+    source = models.CharField(
+        max_length=10, choices=Source.choices, default=Source.PRACTICE
+    )
+    reviewed_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reviewed_at"]
+        verbose_name = _("review log")
+        verbose_name_plural = _("review logs")
+
+    def __str__(self):
+        return (
+            f"{self.card} — rating {self.rating} at {self.reviewed_at:%Y-%m-%d}"
+        )

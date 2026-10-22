@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -14,7 +15,8 @@ class Badge(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="created_badges",
     )
 
@@ -47,11 +49,17 @@ class UserBadge(models.Model):
 
 
 class Point(models.Model):
+    """Immutable points ledger — append-only, never mutated.
+
+    `source` (generic FK) records WHAT earned the points: an exam attempt,
+    a badge award, a challenge — free-form provenance for future features.
+    """
+
     class PointType(models.TextChoices):
-        EXAM = "EXAM", "Exam"
-        BADGE = "BADGE", "Badge"
-        BONUS = "BONUS", "Bonus"
-        SYSTEM = "SYSTEM", "System Generated"
+        EXAM = "EXAM", _("Exam")
+        BADGE = "BADGE", _("Badge")
+        BONUS = "BONUS", _("Bonus")
+        SYSTEM = "SYSTEM", _("System Generated")
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="points"
@@ -61,20 +69,35 @@ class Point(models.Model):
     type = models.CharField(
         max_length=20, choices=PointType.choices, default=PointType.SYSTEM
     )
+    content_type = models.ForeignKey(
+        "contenttypes.ContentType",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="point_sources",
+    )
+    object_id = models.PositiveIntegerField(null=True, blank=True)
+    source = GenericForeignKey("content_type", "object_id")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]
         verbose_name = _("point")
         verbose_name_plural = _("points")
+        indexes = [models.Index(fields=["user", "created_at"])]
 
     def __str__(self):
         return f"{self.user.get_full_name()} - {self.value} points"
 
 
 class Leaderboard(models.Model):
+    """Materialized all-time totals — incremented in the same transaction
+    as each Point insert (never re-SUMmed from the ledger)."""
+
     user = models.OneToOneField(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="leaderboard"
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="leaderboard",
     )
     total_points = models.PositiveIntegerField(default=0)
     last_updated = models.DateTimeField(auto_now=True)
@@ -89,3 +112,28 @@ class Leaderboard(models.Model):
             f"{self.user.get_full_name()} - {self.total_points} points "
             f"(Last updated: {self.last_updated})"
         )
+
+
+class Streak(models.Model):
+    """Daily-activity streak — Duolingo's retention hook.
+
+    Touched automatically by any learning activity (practice answers,
+    exam submissions) via gamification.signals.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="streak",
+    )
+    current_count = models.PositiveIntegerField(default=0)
+    longest_count = models.PositiveIntegerField(default=0)
+    last_active_date = models.DateField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("streak")
+        verbose_name_plural = _("streaks")
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} — {self.current_count} day streak"

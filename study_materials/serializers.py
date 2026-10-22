@@ -11,7 +11,6 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "material_type",
-            "subject",
             "chapter",
             "file",
             "is_active",
@@ -20,7 +19,6 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             "title": {"required": True},
             "material_type": {"required": True},
-            "subject": {"required": True},
             "chapter": {"required": True},
             "file": {"required": True},
             "is_active": {"required": False},

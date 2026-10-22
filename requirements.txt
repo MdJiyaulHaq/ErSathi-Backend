@@ -17,7 +17,6 @@ Markdown==3.8
 
 # Content Management
 django-ckeditor-5==0.2.20
-django-smart-selects==1.7.2
 
 # Utilities
 django-cors-headers==4.7.0

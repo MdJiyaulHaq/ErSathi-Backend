@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Badge, Leaderboard, Point, UserBadge
+from .models import Badge, Leaderboard, Point, Streak, UserBadge
 
 
 @admin.register(Badge)
@@ -43,6 +43,20 @@ class LeaderboardAdmin(admin.ModelAdmin):
     ordering = ("-total_points",)
     autocomplete_fields = ["user"]
     list_filter = ("total_points",)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Streak)
+class StreakAdmin(admin.ModelAdmin):
+    list_display = ("user", "current_count", "longest_count", "last_active_date")
+    search_fields = ("user__username", "user__email")
+    list_filter = ("current_count",)
+    autocomplete_fields = ["user"]
 
     def has_add_permission(self, request):
         return False

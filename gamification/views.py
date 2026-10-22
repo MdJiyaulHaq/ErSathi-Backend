@@ -4,12 +4,13 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
 from core.permissions import IsAdminOrReadOnly
-from gamification.models import Badge, Leaderboard, Point, UserBadge
+from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
 
 from .serializers import (
     BadgeSerializer,
     LeaderboardSerializer,
     PointSerializer,
+    StreakSerializer,
     UserBadgeSerializer,
 )
 
@@ -17,7 +18,7 @@ from .serializers import (
 class BadgeViewSet(viewsets.ModelViewSet):
     queryset = Badge.objects.select_related("created_by")
     serializer_class = BadgeSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAdminOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["name", "description", "active"]
     search_fields = ["name", "description"]
@@ -89,3 +90,23 @@ class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
     ordering_fields = ["total_points", "last_updated"]
     ordering = ["-total_points"]
     pagination_class = PageNumberPagination
+
+
+class StreakViewSet(viewsets.ReadOnlyModelViewSet):
+    """Streaks are touched by activity — clients never write them.
+    Non-staff users only ever see their own."""
+
+    queryset = Streak.objects.select_related("user")
+    serializer_class = StreakSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["current_count", "longest_count"]
+    ordering_fields = ["current_count", "longest_count"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Streak.objects.none()
+        qs = super().get_queryset()
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(user=self.request.user)

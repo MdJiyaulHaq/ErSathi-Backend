@@ -1,11 +1,8 @@
-# ersathi-backend/study_materials/models.py
-
 from django.conf import settings
 from django.core.validators import FileExtensionValidator
 from django.db import models
-from smart_selects.db_fields import ChainedForeignKey
 
-from taxonomy.models import Chapter, Subject
+from taxonomy.models import Chapter
 
 
 class StudyMaterial(models.Model):
@@ -22,17 +19,10 @@ class StudyMaterial(models.Model):
         choices=MaterialType.choices,
         default=MaterialType.NOTE,
     )
-    subject = models.ForeignKey(
-        Subject, on_delete=models.CASCADE, related_name="materials"
-    )
-    chapter = ChainedForeignKey(
-        Chapter,
-        chained_field="subject",
-        chained_model_field="subject",
-        show_all=False,
-        auto_choose=True,
-        sort=True,
-        on_delete=models.CASCADE,
+    # Subject is derivable via chapter.subject — the old duplicate FK
+    # could silently disagree with the chapter's subject.
+    chapter = models.ForeignKey(
+        Chapter, on_delete=models.CASCADE, related_name="materials"
     )
     file = models.FileField(
         upload_to="study_materials/",

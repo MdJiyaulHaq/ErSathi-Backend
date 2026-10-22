@@ -36,8 +36,7 @@ api_v1_patterns = [
     path("assessments/", include("assessments.urls")),
     path("progress/", include("progress.urls")),
     path("gamification/", include("gamification.urls")),
-    path("tags/", include("tags.urls")),
-    path("likes/", include("likes.urls")),
+    path("", include("engagement.urls")),
     path("auth/", include("djoser.urls")),
     path("auth/", include("djoser.urls.jwt")),
     # API documentation
@@ -50,7 +49,6 @@ urlpatterns = [
     path("", home, name="home"),
     # Admin-widget internals — not versioned, only used inside /admin/
     path("ckeditor5/", include("django_ckeditor_5.urls")),
-    path("chaining/", include("smart_selects.urls")),
     path("api/v1/", include(api_v1_patterns)),
 ]
 

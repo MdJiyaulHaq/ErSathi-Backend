@@ -2,12 +2,8 @@ from rest_framework import permissions
 
 
 def _owner_matches(obj, user):
-    """Return True if `user` owns `obj` via user/student/created_by fields.
-
-    `student` may point at a User (progress, attempts) or a StudentProfile
-    (likes) — unwrap profile-linked owners to the underlying User.
-    """
-    for field in ["user", "student", "created_by"]:
+    """Return True if `user` owns `obj` via a user/created_by field."""
+    for field in ["user", "created_by"]:
         if not hasattr(obj, field):
             continue
         owner = getattr(obj, field)

@@ -53,7 +53,6 @@ THIRD_PARTY_APPS = [
     "djoser",
     # Content Management
     "django_ckeditor_5",
-    "smart_selects",
     # API Tools
     "django_filters",
     "corsheaders",
@@ -70,8 +69,7 @@ LOCAL_APPS = [
     "assessments.apps.AssessmentsConfig",
     "progress.apps.ProgressConfig",
     "gamification.apps.GamificationConfig",
-    "tags.apps.TagsConfig",
-    "likes.apps.LikesConfig",
+    "engagement.apps.EngagementConfig",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

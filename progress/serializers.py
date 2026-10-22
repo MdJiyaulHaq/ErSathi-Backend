@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from progress.models import ChapterProgress, QuestionAttempt
+from progress.models import ChapterProgress, QuestionAttempt, ReviewCard, SkillMastery
+from progress.services import record_practice_answer
 
 
 class ChapterProgressSerializer(serializers.ModelSerializer):
@@ -8,14 +9,14 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
         model = ChapterProgress
         fields = [
             "id",
-            "student",
+            "user",
             "chapter",
             "completion_percentage",
             "start_date",
             "completion_date",
             "last_accessed",
         ]
-        read_only_fields = ["student", "start_date", "completion_date", "last_accessed"]
+        read_only_fields = ["user", "start_date", "completion_date", "last_accessed"]
 
 
 class QuestionAttemptSerializer(serializers.ModelSerializer):
@@ -23,15 +24,16 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         model = QuestionAttempt
         fields = [
             "id",
-            "student",
+            "user",
             "question",
             "selected_answer",
             "is_correct",
+            "source",
             "answered_at",
             "time_taken",
         ]
         # is_correct is computed server-side — never trust the client.
-        read_only_fields = ["student", "is_correct", "answered_at"]
+        read_only_fields = ["user", "is_correct", "source", "answered_at"]
 
     def validate(self, data):
         question = data.get("question")
@@ -43,6 +45,49 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         return data
 
     def create(self, validated_data):
-        selected = validated_data.get("selected_answer")
-        validated_data["is_correct"] = bool(selected and selected.is_correct)
-        return super().create(validated_data)
+        # The service is the single entry point: it also schedules the
+        # review card and updates skill mastery atomically.
+        request = self.context.get("request")
+        user = validated_data.pop("user", None) or request.user
+        return record_practice_answer(
+            user=user,
+            question=validated_data["question"],
+            selected_answer=validated_data.get("selected_answer"),
+            time_taken=validated_data.get("time_taken"),
+        )
+
+
+class SkillMasterySerializer(serializers.ModelSerializer):
+    topic_name = serializers.CharField(source="topic.name", read_only=True)
+
+    class Meta:
+        model = SkillMastery
+        fields = [
+            "id",
+            "topic",
+            "topic_name",
+            "level",
+            "mastery_points",
+            "questions_attempted",
+            "questions_correct",
+            "last_reviewed_at",
+        ]
+        read_only_fields = fields
+
+
+class ReviewCardSerializer(serializers.ModelSerializer):
+    question_text = serializers.CharField(source="question.text", read_only=True)
+
+    class Meta:
+        model = ReviewCard
+        fields = [
+            "id",
+            "question",
+            "question_text",
+            "due_at",
+            "interval_days",
+            "ease_factor",
+            "reps",
+            "lapses",
+        ]
+        read_only_fields = fields
