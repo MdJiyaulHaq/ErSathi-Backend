@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -46,7 +47,9 @@ class StudentProfileViewSet(ModelViewSet):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
-    @action(detail=False, methods=["GET", "PUT", "PATCH", "OPTIONS"])
+    @action(
+        detail=False, methods=["GET", "PUT", "PATCH", "DELETE", "OPTIONS"]
+    )
     def me(self, request):
         user_id = request.user.id
         if request.method == "GET":
@@ -71,6 +74,21 @@ class StudentProfileViewSet(ModelViewSet):
                 return Response(serializer.data)
             except StudentProfile.DoesNotExist:
                 return Response({"detail": "Profile not found."}, status=404)
+
+        elif request.method == "DELETE":
+            # Soft delete: stamp deleted_at + deactivate. is_active=False
+            # kills every open session — simplejwt's auth rule checks it
+            # per request. Logging in within the grace period restores.
+            try:
+                student = StudentProfile.objects.get(user_id=user_id)
+            except StudentProfile.DoesNotExist:
+                return Response({"detail": "Profile not found."}, status=404)
+            student.deleted_at = timezone.now()
+            student.save(update_fields=["deleted_at"])
+            user = request.user
+            user.is_active = False
+            user.save(update_fields=["is_active"])
+            return Response(status=204)
 
 
 class NotificationViewSet(ReadOnlyModelViewSet):

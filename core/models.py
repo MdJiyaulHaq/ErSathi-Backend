@@ -90,6 +90,15 @@ class StudentProfile(models.Model):
         help_text=_("Format: YYYY-MM-DD"),
     )
     bio = models.TextField(blank=True)
+    deleted_at = models.DateTimeField(
+        _("deleted at"),
+        blank=True,
+        null=True,
+        help_text=_(
+            "Soft-delete marker — set when the account is scheduled for "
+            "deletion. Signing back in within the grace period restores it."
+        ),
+    )
     avatar = models.ImageField(
         _("avatar"), upload_to="avatars/", blank=True, null=True
     )

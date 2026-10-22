@@ -1,9 +1,19 @@
 import re
+from datetime import timedelta
 
+from django.contrib.auth import get_user_model
+from django.utils import timezone
 from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
+from rest_framework_simplejwt.serializers import (
+    TokenObtainPairSerializer as JwtObtainPairSerializer,
+)
 
 from .models import Notification, StudentProfile
+
+#: Window after soft-delete during which signing back in restores
+#: the account untouched. Past it, the purge job may anonymize.
+DELETION_GRACE = timedelta(days=30)
 
 
 class CurrentUserSerializer(DjoserUserSerializer):
@@ -11,6 +21,38 @@ class CurrentUserSerializer(DjoserUserSerializer):
 
     class Meta(DjoserUserSerializer.Meta):
         fields = DjoserUserSerializer.Meta.fields + ("first_name", "last_name")
+
+
+class TokenObtainPairSerializer(JwtObtainPairSerializer):
+    """Restore a soft-deleted account on successful sign-in.
+
+    authenticate() rejects inactive users before we can check the
+    deletion marker, so verify the password first: inside the grace
+    window, reactivate + clear deleted_at, then the normal flow
+    issues tokens. Past it, the usual "no active account" error.
+    """
+
+    def validate(self, attrs):
+        user = (
+            get_user_model()
+            .objects.filter(username=attrs.get(self.username_field))
+            .select_related("student_profile")
+            .first()
+        )
+        profile = getattr(user, "student_profile", None) if user else None
+        if (
+            user
+            and not user.is_active
+            and profile
+            and profile.deleted_at
+            and user.check_password(attrs.get("password", ""))
+            and timezone.now() - profile.deleted_at <= DELETION_GRACE
+        ):
+            user.is_active = True
+            profile.deleted_at = None
+            user.save(update_fields=["is_active"])
+            profile.save(update_fields=["deleted_at"])
+        return super().validate(attrs)
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -71,6 +113,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
         fields = [
             "id",
             "user_id",
+            "deleted_at",
             "first_name",
             "last_name",
             "university",
