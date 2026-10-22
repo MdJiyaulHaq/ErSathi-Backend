@@ -47,6 +47,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             "program_name",
             "field_name",
             "show_feedback_immediately",
+            "practice_question_count",
             "phone",
             "bio",
             "date_of_birth",
