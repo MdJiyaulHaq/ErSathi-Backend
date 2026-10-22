@@ -52,7 +52,10 @@ class StudentProfileViewSet(ModelViewSet):
         if request.method == "GET":
             try:
                 student = StudentProfile.objects.get(user_id=user_id)
-                serializer = StudentProfileSerializer(student)
+                # get_serializer injects request context — without it the
+                # avatar field serializes as a relative /media/ path and
+                # breaks off-origin (frontend on :3000).
+                serializer = self.get_serializer(student)
                 return Response(serializer.data)
             except StudentProfile.DoesNotExist:
                 return Response({"detail": "Profile not found."}, status=404)
@@ -60,7 +63,7 @@ class StudentProfileViewSet(ModelViewSet):
         elif request.method in ["PUT", "PATCH"]:
             try:
                 student = StudentProfile.objects.get(user_id=user_id)
-                serializer = StudentProfileSerializer(
+                serializer = self.get_serializer(
                     student, data=request.data, partial=True
                 )
                 serializer.is_valid(raise_exception=True)
