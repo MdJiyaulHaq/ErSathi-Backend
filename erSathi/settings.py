@@ -187,6 +187,29 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
+# Media backend: local filesystem by default. Set MEDIA_STORAGE=s3 to
+# store uploads (avatars, CKEditor images) in S3-compatible object
+# storage — AWS_* vars below, with AWS_S3_ENDPOINT_URL for R2/MinIO.
+MEDIA_STORAGE = os.environ.get("MEDIA_STORAGE", "filesystem")
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
+
+if MEDIA_STORAGE == "s3":
+    STORAGES["default"]["BACKEND"] = "storages.backends.s3boto3.S3Boto3Storage"
+    AWS_ACCESS_KEY_ID = os.environ.get("AWS_ACCESS_KEY_ID")
+    AWS_SECRET_ACCESS_KEY = os.environ.get("AWS_SECRET_ACCESS_KEY")
+    AWS_STORAGE_BUCKET_NAME = os.environ.get("AWS_STORAGE_BUCKET_NAME")
+    AWS_S3_REGION_NAME = os.environ.get("AWS_S3_REGION_NAME", "auto")
+    AWS_S3_ENDPOINT_URL = os.environ.get("AWS_S3_ENDPOINT_URL")
+    AWS_LOCATION = os.environ.get("AWS_S3_LOCATION", "media")
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_QUERYSTRING_AUTH = False  # avatars are public — no signed URLs
+
 # CKEditor 5 uploads handled via MEDIA_ROOT
 
 # ============================================================================

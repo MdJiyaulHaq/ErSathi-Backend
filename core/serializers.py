@@ -51,4 +51,5 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             "phone",
             "bio",
             "date_of_birth",
+            "avatar",
         ]

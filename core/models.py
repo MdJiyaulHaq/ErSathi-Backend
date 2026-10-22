@@ -86,6 +86,9 @@ class StudentProfile(models.Model):
         help_text=_("Format: YYYY-MM-DD"),
     )
     bio = models.TextField(blank=True)
+    avatar = models.ImageField(
+        _("avatar"), upload_to="avatars/", blank=True, null=True
+    )
     registration_date = models.DateTimeField(auto_now_add=True)
     last_active = models.DateTimeField(auto_now=True)
 

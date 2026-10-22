@@ -69,6 +69,7 @@ class PointSerializer(serializers.ModelSerializer):
 
 class LeaderboardSerializer(serializers.ModelSerializer):
     user_name = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Leaderboard
@@ -76,6 +77,7 @@ class LeaderboardSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "user_name",
+            "avatar_url",
             "period",
             "period_key",
             "total_points",
@@ -84,6 +86,17 @@ class LeaderboardSerializer(serializers.ModelSerializer):
 
     def get_user_name(self, obj):
         return obj.user.get_full_name() or obj.user.username
+
+    def get_avatar_url(self, obj):
+        avatar = getattr(
+            getattr(obj.user, "student_profile", None), "avatar", None
+        )
+        if not avatar or not avatar.name:
+            return None
+        request = self.context.get("request")
+        return (
+            request.build_absolute_uri(avatar.url) if request else avatar.url
+        )
 
 
 class StreakSerializer(serializers.ModelSerializer):
