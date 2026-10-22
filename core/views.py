@@ -1,6 +1,7 @@
 from django.shortcuts import render
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -26,6 +27,15 @@ class StudentProfileViewSet(ModelViewSet):
     search_fields = ["user__username", "user__email"]
     ordering_fields = ["user__date_joined", "user__first_name", "user__last_name"]
     ordering = ["user__date_joined"]
+
+    def perform_create(self, serializer):
+        # user_id is read-only in the serializer — ownership comes from the
+        # request. OneToOne: a second profile for the same user is invalid.
+        if StudentProfile.objects.filter(user=self.request.user).exists():
+            raise ValidationError(
+                {"detail": "Profile already exists for this user."}
+            )
+        serializer.save(user=self.request.user)
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

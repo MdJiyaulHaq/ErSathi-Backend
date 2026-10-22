@@ -40,7 +40,7 @@ from progress.models import (
 )
 from questions.models import AnswerOption, Question, QuestionStem
 from study_materials.models import StudyMaterial
-from taxonomy.models import Chapter, Program, Subject, Topic
+from taxonomy.models import Chapter, Field, Program, Subject, Topic
 
 User = get_user_model()
 SEED = 42
@@ -420,6 +420,19 @@ class Command(BaseCommand):
         rng = random.Random(SEED)
         today = timezone.localdate()
         now = timezone.now()
+
+        # --- fields + programs (Medical side; Engineering ships via migration)
+        medical, _ = Field.objects.get_or_create(name="Medical")
+        for code, name in [
+            ("MBBS", "Bachelor of Medicine, Bachelor of Surgery"),
+            ("BDS", "Bachelor of Dental Surgery"),
+            ("BNS", "BSc Nursing"),
+            ("BPHARM", "Bachelor of Pharmacy"),
+            ("BPH", "Bachelor of Public Health"),
+        ]:
+            Program.objects.get_or_create(
+                code=code, defaults={"name": name, "field": medical}
+            )
 
         # --- users + profiles ------------------------------------------
         programs = list(Program.objects.filter(is_active=True))
