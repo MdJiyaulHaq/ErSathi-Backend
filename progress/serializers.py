@@ -29,6 +29,10 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
 
 
 class QuestionAttemptSerializer(serializers.ModelSerializer):
+    # The question payload no longer carries is_correct — the UI learns
+    # the right answer only after a graded attempt.
+    correct_option = serializers.SerializerMethodField()
+
     class Meta:
         model = QuestionAttempt
         fields = [
@@ -37,12 +41,17 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
             "question",
             "selected_answer",
             "is_correct",
+            "correct_option",
             "source",
             "answered_at",
             "time_taken",
         ]
         # is_correct is computed server-side — never trust the client.
         read_only_fields = ["user", "is_correct", "source", "answered_at"]
+
+    def get_correct_option(self, obj):
+        option = obj.question.options.filter(is_correct=True).first()
+        return option.id if option else None
 
     def validate(self, data):
         question = data.get("question")

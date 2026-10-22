@@ -1,3 +1,5 @@
+import random
+
 from django.core.exceptions import ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
@@ -6,7 +8,10 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from core.permissions import IsAcademicStaffOrReadOnly
+from core.permissions import (
+    IsAcademicStaffOrContributor,
+    IsAcademicStaffOrReadOnly,
+)
 
 from .models import AnswerOption, Question, QuestionStem
 from .serializers import (
@@ -26,7 +31,10 @@ class QuestionViewSet(viewsets.ModelViewSet):
         "chapter", "chapter__subject", "topic", "stem", "created_by"
     ).prefetch_related("options")
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [
+        permissions.IsAuthenticated,
+        IsAcademicStaffOrContributor,
+    ]
     filterset_fields = [
         "chapter",
         "chapter__subject",
@@ -67,8 +75,10 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
         ?count=N (1-50, default 10) plus optional &subject=<id> /
         &chapter=<id> narrowing for subject-wise and chapter-wise
-        practice. Uniform random for now; mastery-weighted draw is a
-        follow-up once SkillMastery data matures.
+        practice. The draw is weighted by marks weightage — each
+        question's weight is chapter.weight x subject.weight, so a
+        program-wide draw mirrors the syllabus split (chapter-wise
+        mode reduces to a uniform draw within the single chapter).
         Users who skipped stream selection get the full published bank.
         """
         try:
@@ -93,7 +103,24 @@ class QuestionViewSet(viewsets.ModelViewSet):
         if chapter_id:
             qs = qs.filter(chapter_id=chapter_id)
 
-        questions = qs.order_by("?")[:count]
+        # Weighted draw without replacement: w = chapter.weight
+        # x subject.weight. Pools are small (per-scope question bank),
+        # so a repeated random.choices + pop is cheap and clear.
+        pool = list(
+            qs.values_list(
+                "id", "chapter__weight", "chapter__subject__weight"
+            )
+        )
+        weights = [cw * sw for _id, cw, sw in pool]
+        picked: list[int] = []
+        while pool and len(picked) < count:
+            i = random.choices(range(len(pool)), weights=weights, k=1)[0]
+            picked.append(pool[i][0])
+            pool.pop(i)
+            weights.pop(i)
+
+        by_id = {q.id: q for q in qs.filter(pk__in=picked)}
+        questions = [by_id[i] for i in picked if i in by_id]
         serializer = self.get_serializer(questions, many=True)
         return Response(serializer.data)
 

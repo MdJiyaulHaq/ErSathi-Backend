@@ -19,6 +19,7 @@ class Command(BaseCommand):
         admin_group, _ = Group.objects.get_or_create(name="Administrators")
         content_manager_group, _ = Group.objects.get_or_create(name="Content Managers")
         academic_staff_group, _ = Group.objects.get_or_create(name="Academic Staff")
+        contributor_group, _ = Group.objects.get_or_create(name="Contributor")
         support_staff_group, _ = Group.objects.get_or_create(
             name="Student Support Staff"
         )
@@ -83,6 +84,20 @@ class Command(BaseCommand):
             ),
         ]
         academic_staff_group.permissions.set(academic_staff_permissions)
+
+        # Contributor Permissions — submit question drafts (+ options)
+        # into the two-gate review. Moderation stays with Academic Staff.
+        contributor_permissions = [
+            Permission.objects.get(content_type=question_ct, codename="add_question"),
+            Permission.objects.get(content_type=question_ct, codename="view_question"),
+            Permission.objects.get(
+                content_type=answer_ct, codename="add_answeroption"
+            ),
+            Permission.objects.get(
+                content_type=answer_ct, codename="view_answeroption"
+            ),
+        ]
+        contributor_group.permissions.set(contributor_permissions)
 
         # Student Support Staff Permissions
         support_staff_permissions = [

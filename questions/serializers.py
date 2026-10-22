@@ -69,6 +69,24 @@ class QuestionSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        # Answers are server-side: only staff and Academic Staff
+        # reviewers may see which option is correct.
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        is_reviewer = bool(
+            user
+            and (
+                user.is_staff
+                or user.groups.filter(name="Academic Staff").exists()
+            )
+        )
+        if not is_reviewer:
+            for option in data.get("options", []):
+                option.pop("is_correct", None)
+        return data
+
 
 class QuestionCreateSerializer(serializers.ModelSerializer):
     answer_options = NestedAnswerOptionSerializer(many=True, write_only=True)

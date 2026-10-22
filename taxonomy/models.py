@@ -85,6 +85,14 @@ class Subject(models.Model):
         Program, related_name="subjects", verbose_name=_("programs"), blank=True
     )
     is_core = models.BooleanField(_("is core"), default=True)
+    weight = models.PositiveSmallIntegerField(
+        _("weight"),
+        default=1,
+        help_text=_(
+            "Marks weightage of this subject — weighted practice draws "
+            "sample proportionally to subject x chapter weights."
+        ),
+    )
     description = models.TextField(_("description"), null=True, blank=True)
     prerequisites = models.ManyToManyField(
         "self",
@@ -145,6 +153,14 @@ class Chapter(models.Model):
     estimated_duration_hours = models.PositiveIntegerField(
         _("estimated duration (hours)"),
         help_text=_("Estimated time to complete in hours"),
+    )
+    weight = models.PositiveSmallIntegerField(
+        _("weight"),
+        default=1,
+        help_text=_(
+            "Marks weightage of this chapter within its subject — "
+            "practice draws sample proportionally to it."
+        ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

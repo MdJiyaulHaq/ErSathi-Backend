@@ -21,7 +21,8 @@ class ProgramAdmin(admin.ModelAdmin):
 
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
-    list_display = ["code", "name", "is_core", "created_at"]
+    list_display = ["code", "name", "weight", "is_core", "created_at"]
+    list_editable = ["weight"]
     list_filter = ["is_core", "programs"]
     search_fields = ["name", "code"]
     prepopulated_fields = {"slug": ("name",)}
@@ -34,9 +35,11 @@ class ChapterAdmin(admin.ModelAdmin):
         "chapter_number",
         "title",
         "subject",
+        "weight",
         "estimated_duration_hours",
         "updated_at",
     ]
+    list_editable = ["weight"]
     list_filter = ["subject"]
     search_fields = ["title", "subject__name", "subject__code"]
     prepopulated_fields = {"slug": ("title",)}

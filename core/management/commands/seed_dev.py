@@ -14,6 +14,7 @@ import random
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.utils import timezone
@@ -72,6 +73,21 @@ SUBJECTS = [
     ("CE201", "Structural Analysis", ["CIVIL"], True),
     ("CS301", "Database Management Systems", ["COMP", "BSE"], False),
 ]
+
+# Marks weightage per subject code — mirrors a plausible syllabus split.
+SUBJECT_WEIGHTS = {
+    "EM101": 8,
+    "EP101": 6,
+    "CS201": 6,
+    "CS202": 10,
+    "EE201": 6,
+    "ME201": 8,
+    "CE201": 10,
+    "CS301": 6,
+}
+
+# Chapter weightage cycles by position — realistic non-uniform marks.
+CHAPTER_WEIGHTS = [4, 8, 6, 10]
 
 CHAPTERS = {
     "EM101": [
@@ -473,6 +489,24 @@ class Command(BaseCommand):
                     "program": Program.objects.get(code="COMP"),
                 },
             )
+
+        # A question-writer account to exercise the contributor → review
+        # flow. Group created here too so seeding works before
+        # setup_groups has run.
+        contrib, _ = User.objects.get_or_create(
+            username="contributor",
+            defaults={
+                "email": "contributor@ersathi.dev",
+                "first_name": "Ram",
+                "last_name": "Bhattarai",
+            },
+        )
+        contrib.set_password(STUDENT_PASSWORD)
+        contrib.save()
+        Group.objects.get_or_create(name="Contributor")[0].user_set.add(
+            contrib
+        )
+
         self.stdout.write(f"users: {len(users)}")
 
         # --- taxonomy ---------------------------------------------------
@@ -481,6 +515,8 @@ class Command(BaseCommand):
             s, _ = Subject.objects.get_or_create(
                 code=code, defaults={"name": name, "is_core": core}
             )
+            s.weight = SUBJECT_WEIGHTS.get(code, 4)
+            s.save(update_fields=["weight"])
             s.programs.set(Program.objects.filter(code__in=pcodes))
             subjects.append(s)
 
@@ -500,6 +536,8 @@ class Command(BaseCommand):
                         "estimated_duration_hours": rng.randint(2, 6),
                     },
                 )
+                c.weight = CHAPTER_WEIGHTS[(i - 1) % len(CHAPTER_WEIGHTS)]
+                c.save(update_fields=["weight"])
                 chapters.append(c)
 
         topics = []
@@ -552,6 +590,36 @@ class Command(BaseCommand):
                     )
             questions.append(q)
         self.stdout.write(f"questions: {len(questions)}")
+
+        # One contributor-authored draft sitting at the review gate.
+        draft_topic = topic_map.get("Traversal")
+        if draft_topic:
+            draft_q, created = Question.objects.get_or_create(
+                text=(
+                    "What is the time complexity of traversing a singly "
+                    "linked list of n nodes?"
+                ),
+                defaults={
+                    "question_type": Question.QuestionType.SINGLE_BEST_ANSWER,
+                    "chapter": draft_topic.chapter,
+                    "topic": draft_topic,
+                    "difficulty": "easy",
+                    "explanation": "Each of the n nodes is visited once — O(n).",
+                    "marks": 1,
+                    "status": Question.Status.DRAFT,
+                    "created_by": contrib,
+                },
+            )
+            if created:
+                for pos, opt_text in enumerate(
+                    ["O(n)", "O(log n)", "O(n²)", "O(1)"]
+                ):
+                    AnswerOption.objects.create(
+                        question=draft_q,
+                        text=opt_text,
+                        is_correct=(pos == 0),
+                        position=pos,
+                    )
 
         # --- progress -----------------------------------------------------
         if QuestionAttempt.objects.count() < 10 and questions:
