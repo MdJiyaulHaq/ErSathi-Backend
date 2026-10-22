@@ -239,8 +239,12 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
-        "anon": "100/day",
-        "user": "1000/day",
+        # Per-IP anon + per-user rates; env-overridable — heavy dev
+        # sessions (many page loads = many API calls) exhaust the
+        # defaults quickly. Raise DRF_USER_RATE locally instead of
+        # lowering protections in prod.
+        "anon": os.environ.get("DRF_ANON_RATE", "100/day"),
+        "user": os.environ.get("DRF_USER_RATE", "1000/day"),
     },
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 10,
