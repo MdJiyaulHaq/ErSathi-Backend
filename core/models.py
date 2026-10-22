@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MinLengthValidator, RegexValidator
+from django.core.validators import RegexValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -66,18 +66,22 @@ class StudentProfile(models.Model):
         help_text=_("Default number of questions per practice session."),
     )
     phone = models.CharField(
+        _("phone"),
         max_length=20,
         validators=[
             RegexValidator(
-                regex=r"^(?:\+977|00977)?(?:98|97)\d{8}$",
+                regex=r"^\+[1-9]\d{7,14}$",
                 message=(
-                    "Phone number must start with '+977' or '00977' "
-                    "followed by a 10-digit number starting with 98 or 97."
+                    "Enter the phone number in international format "
+                    "(+XXXXXXXXXXXXXXX)."
                 ),
             ),
-            MinLengthValidator(9),
         ],
         blank=True,
+        help_text=_(
+            "Phone number in E.164 format, e.g. +9779841000001. "
+            "The API normalizes common input formats before storing."
+        ),
     )
     date_of_birth = models.DateField(
         _("date of birth"),

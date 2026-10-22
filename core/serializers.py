@@ -1,3 +1,5 @@
+import re
+
 from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
 
@@ -34,6 +36,35 @@ class StudentProfileSerializer(serializers.ModelSerializer):
     field_name = serializers.CharField(
         source="program.field.name", read_only=True
     )
+    # Declared explicitly so model validators don't run before
+    # normalize-then-validate in validate_phone (auto-fields get the
+    # model's validators copied and would reject raw input first).
+    phone = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_phone(self, value: str) -> str:
+        """Normalize common formats to E.164, then validate.
+
+        Accepts: 9841000001 (bare NP mobile), 00977..., +977..., and
+        numbers with spaces/dashes. Bare 98/97-prefixed 10-digit
+        numbers are treated as Nepal mobiles (primary user base).
+        """
+        digits = re.sub(r"[\s\-()]", "", value)
+        if not digits:
+            return ""  # blank=True — clearing the phone is valid
+        if digits.startswith("00"):
+            digits = "+" + digits[2:]
+        elif digits.startswith("+"):
+            pass
+        elif len(digits) == 10 and digits[:2] in ("98", "97"):
+            digits = "+977" + digits
+        else:
+            digits = "+" + digits
+        if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
+            raise serializers.ValidationError(
+                "Enter the phone number in international format "
+                "(+XXXXXXXXXXXXXXX)."
+            )
+        return digits
 
     class Meta:
         model = StudentProfile
