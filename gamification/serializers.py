@@ -17,9 +17,24 @@ class BadgeSerializer(serializers.ModelSerializer):
 
 
 class UserBadgeSerializer(serializers.ModelSerializer):
+    badge_name = serializers.CharField(source="badge.name", read_only=True)
+    badge_description = serializers.CharField(
+        source="badge.description", read_only=True
+    )
+    badge_icon = serializers.ImageField(source="badge.icon", read_only=True)
+
     class Meta:
         model = UserBadge
-        fields = ["id", "user", "badge", "awarded_at", "active"]
+        fields = [
+            "id",
+            "user",
+            "badge",
+            "badge_name",
+            "badge_description",
+            "badge_icon",
+            "awarded_at",
+            "active",
+        ]
         read_only_fields = ["awarded_at"]
         extra_kwargs = {
             # writable for staff (award-to-others); defaults to request.user

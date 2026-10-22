@@ -1,6 +1,14 @@
+from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
 
 from .models import Notification, StudentProfile
+
+
+class CurrentUserSerializer(DjoserUserSerializer):
+    """/auth/users/me/ payload — adds name fields the UI greets with."""
+
+    class Meta(DjoserUserSerializer.Meta):
+        fields = DjoserUserSerializer.Meta.fields + ("first_name", "last_name")
 
 
 class NotificationSerializer(serializers.ModelSerializer):

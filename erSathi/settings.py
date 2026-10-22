@@ -239,6 +239,12 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=5),
 }
 
+DJOSER = {
+    "SERIALIZERS": {
+        "current_user": "core.serializers.CurrentUserSerializer",
+    },
+}
+
 # ============================================================================
 # SPECTACULAR (DRF API DOCUMENTATION)
 # ============================================================================
