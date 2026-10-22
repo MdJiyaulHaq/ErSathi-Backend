@@ -4,7 +4,7 @@ import pytest
 from rest_framework.test import APIClient
 
 from core.models import StudentProfile, User
-from questions.models import AnswerOption, Question
+from questions.models import AnswerOption, Question, QuestionReview
 from taxonomy.models import Chapter, Field, Program, Subject, Topic
 
 
@@ -76,10 +76,64 @@ def subject_with_chapter(subject, chapter):
 
 
 @pytest.fixture
-def question(chapter, subject):
-    return Question.objects.create(
-        subject=subject, chapter=chapter, text="What is lim x->0 sin(x)/x?", marks=1
+def author(db):
+    return User.objects.create_user(
+        username="author1", email="author1@example.com", password="pass12345"
     )
+
+
+@pytest.fixture
+def reviewer1(db):
+    return User.objects.create_user(
+        username="reviewer1", email="reviewer1@example.com", password="pass12345"
+    )
+
+
+@pytest.fixture
+def reviewer2(db):
+    return User.objects.create_user(
+        username="reviewer2", email="reviewer2@example.com", password="pass12345"
+    )
+
+
+@pytest.fixture
+def question(chapter):
+    return Question.objects.create(
+        chapter=chapter, text="What is lim x->0 sin(x)/x?", marks=1
+    )
+
+
+@pytest.fixture
+def draft_question(chapter, author):
+    """A reviewable question with a valid single-best-answer option set."""
+    q = Question.objects.create(
+        chapter=chapter,
+        text="Derivative of x^2?",
+        marks=1,
+        created_by=author,
+    )
+    AnswerOption.objects.create(question=q, text="x", position=1)
+    AnswerOption.objects.create(question=q, text="2x", is_correct=True, position=2)
+    AnswerOption.objects.create(question=q, text="2", position=3)
+    AnswerOption.objects.create(question=q, text="x^2", position=4)
+    return q
+
+
+@pytest.fixture
+def published_question(draft_question, reviewer1, reviewer2):
+    """A question that has cleared both verification gates."""
+    draft_question.submit_for_review()
+    draft_question.record_review(
+        reviewer=reviewer1,
+        step=1,
+        decision=QuestionReview.Decision.APPROVED,
+    )
+    draft_question.record_review(
+        reviewer=reviewer2,
+        step=2,
+        decision=QuestionReview.Decision.APPROVED,
+    )
+    return draft_question
 
 
 @pytest.fixture

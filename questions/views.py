@@ -1,35 +1,58 @@
+from django.core.exceptions import ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import permissions, viewsets
+from rest_framework import permissions, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
+from rest_framework.response import Response
 
 from core.permissions import IsAcademicStaffOrReadOnly
 
-from .models import AnswerOption, Question
+from .models import AnswerOption, Question, QuestionStem
 from .serializers import (
     AnswerOptionSerializer,
     QuestionCreateSerializer,
+    QuestionReviewSerializer,
     QuestionSerializer,
+    QuestionStemSerializer,
 )
 
 
-# Create your views here.
 class QuestionViewSet(viewsets.ModelViewSet):
-    queryset = Question.objects.all()
+    """Question bank.  Students see only published questions; staff see
+    everything and drive the two-gate review workflow via actions."""
+
+    queryset = Question.objects.select_related(
+        "chapter", "chapter__subject", "topic", "stem", "created_by"
+    ).prefetch_related("options")
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filterset_fields = [
-        "subject",
         "chapter",
+        "topic",
+        "question_type",
+        "difficulty",
+        "status",
         "marks",
-        "text",
-        "explanation",
         "created_by",
-        "is_active",
     ]
-    ordering_fields = ["created_at", "marks"]
-    search_fields = ["text", "explanation", "created_by"]
+    ordering_fields = ["created_at", "updated_at", "difficulty", "marks"]
+    ordering = ["-created_at"]
+    search_fields = ["text", "explanation"]
     pagination_class = PageNumberPagination
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if getattr(self, "swagger_fake_view", False):
+            return Question.objects.none()
+        if self.request.user.is_staff:
+            return qs
+        # Students: published questions + their own drafts (authors-to-be).
+        from django.db.models import Q
+
+        return qs.filter(
+            Q(status=Question.Status.PUBLISHED) | Q(created_by=self.request.user)
+        )
 
     def get_serializer_class(self):
         if self.action == "create":
@@ -37,8 +60,53 @@ class QuestionViewSet(viewsets.ModelViewSet):
         return QuestionSerializer
 
     # Note: created_by is assigned inside QuestionCreateSerializer.create()
-    # from request context — do NOT also pass it via perform_create
-    # (would raise TypeError: multiple values for 'created_by').
+    # from request context — do NOT also pass it via perform_create.
+
+    @action(detail=True, methods=["post"])
+    def submit(self, request, pk=None):
+        """Draft -> content review (gate 1)."""
+        question = self.get_object()
+        try:
+            question.submit_for_review()
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        serializer = self.get_serializer(question)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=["get", "post"])
+    def reviews(self, request, pk=None):
+        """GET: the review audit log. POST: record a gate decision."""
+        question = self.get_object()
+        if request.method == "GET":
+            reviews = question.reviews.select_related("reviewer")
+            serializer = QuestionReviewSerializer(reviews, many=True)
+            return Response(serializer.data)
+
+        serializer = QuestionReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            review = question.record_review(
+                reviewer=request.user,
+                step=serializer.validated_data["step"],
+                decision=serializer.validated_data["decision"],
+                comment=serializer.validated_data.get("comment", ""),
+            )
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
+        return Response(
+            QuestionReviewSerializer(review).data, status=status.HTTP_201_CREATED
+        )
+
+
+class QuestionStemViewSet(viewsets.ModelViewSet):
+    queryset = QuestionStem.objects.select_related("created_by")
+    serializer_class = QuestionStemSerializer
+    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    search_fields = ["title", "content"]
+    ordering_fields = ["created_at", "updated_at"]
+    ordering = ["-created_at"]
+    pagination_class = PageNumberPagination
 
 
 class AnswerOptionViewSet(viewsets.ModelViewSet):
@@ -46,10 +114,8 @@ class AnswerOptionViewSet(viewsets.ModelViewSet):
     serializer_class = AnswerOptionSerializer
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
-    filterset_fields = [
-        "question",
-        "is_correct",
-    ]
-    ordering_fields = ["id"]
+    filterset_fields = ["question", "is_correct", "shuffle"]
+    ordering_fields = ["id", "position"]
+    ordering = ["position", "id"]
     search_fields = ["text", "question__text"]
     pagination_class = PageNumberPagination

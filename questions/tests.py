@@ -1,14 +1,15 @@
-"""Regression tests for the questions app."""
+"""Tests for the typed question bank and two-gate review workflow."""
 
 from unittest.mock import Mock
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import resolve
 from rest_framework import serializers as drf_serializers
 
-from questions.models import AnswerOption
+from questions.models import AnswerOption, Question, QuestionReview
 from questions.serializers import QuestionCreateSerializer
-from questions.views import AnswerOptionViewSet
+from questions.views import AnswerOptionViewSet, QuestionStemViewSet
 
 pytestmark = pytest.mark.django_db
 
@@ -17,9 +18,8 @@ class TestQuestionCreateSerializer:
     """Regression: perform_create used to pass created_by while create() set it
     too -> TypeError: multiple values for 'created_by'. Serializer owns it."""
 
-    def _payload(self, subject, chapter):
-        return {
-            "subject": subject,
+    def _payload(self, chapter, **overrides):
+        payload = {
             "chapter": chapter,
             "text": "Derivative of x^2?",
             "marks": 1,
@@ -30,29 +30,185 @@ class TestQuestionCreateSerializer:
                 {"text": "x^2", "is_correct": False},
             ],
         }
+        payload.update(overrides)
+        return payload
 
-    def test_create_sets_created_by_from_request_context(self, user, chapter, subject):
+    def test_create_sets_created_by_from_request_context(self, user, chapter):
         request = Mock(user=user)
         serializer = QuestionCreateSerializer(context={"request": request})
-        question = serializer.create(self._payload(subject, chapter))
+        question = serializer.create(self._payload(chapter))
 
         assert question.created_by == user
+        assert question.status == Question.Status.DRAFT
         assert question.options.count() == 4
         assert question.options.filter(is_correct=True).count() == 1
+        # positions are assigned from list order
+        assert list(question.options.values_list("position", flat=True)) == [
+            1,
+            2,
+            3,
+            4,
+        ]
 
-    def test_requires_exactly_four_options(self, subject, chapter):
+    def test_rejects_too_few_options(self, chapter):
         serializer = QuestionCreateSerializer()
-        payload = self._payload(subject, chapter)
-        payload["answer_options"] = payload["answer_options"][:2]
+        payload = self._payload(chapter)
+        payload["answer_options"] = payload["answer_options"][:1]
         with pytest.raises(drf_serializers.ValidationError):
             serializer.validate(payload)
 
-    def test_requires_exactly_one_correct(self, subject, chapter):
+    def test_rejects_too_many_options(self, chapter):
         serializer = QuestionCreateSerializer()
-        payload = self._payload(subject, chapter)
+        payload = self._payload(chapter)
+        payload["answer_options"] = payload["answer_options"] * 3  # 12 options
+        with pytest.raises(drf_serializers.ValidationError):
+            serializer.validate(payload)
+
+    def test_requires_exactly_one_correct(self, chapter):
+        serializer = QuestionCreateSerializer()
+        payload = self._payload(chapter)
         payload["answer_options"][1]["is_correct"] = False
         with pytest.raises(drf_serializers.ValidationError):
             serializer.validate(payload)
+
+    def test_true_false_needs_exactly_two_options(self, chapter):
+        serializer = QuestionCreateSerializer()
+        payload = self._payload(
+            chapter,
+            question_type=Question.QuestionType.TRUE_FALSE,
+            answer_options=[
+                {"text": "True", "is_correct": True},
+                {"text": "False", "is_correct": False},
+                {"text": "Neither", "is_correct": False},
+            ],
+        )
+        with pytest.raises(drf_serializers.ValidationError):
+            serializer.validate(payload)
+
+    def test_unsupported_type_rejected(self, chapter):
+        serializer = QuestionCreateSerializer()
+        payload = self._payload(
+            chapter, question_type=Question.QuestionType.MATCH
+        )
+        with pytest.raises(drf_serializers.ValidationError):
+            serializer.validate(payload)
+
+
+class TestReviewWorkflow:
+    """Two-gate verification: only doubly-approved questions publish."""
+
+    def test_full_path_publishes(self, draft_question, reviewer1, reviewer2):
+        draft_question.submit_for_review()
+        assert draft_question.status == Question.Status.IN_REVIEW_1
+
+        draft_question.record_review(
+            reviewer=reviewer1,
+            step=1,
+            decision=QuestionReview.Decision.APPROVED,
+        )
+        assert draft_question.status == Question.Status.IN_REVIEW_2
+
+        draft_question.record_review(
+            reviewer=reviewer2,
+            step=2,
+            decision=QuestionReview.Decision.APPROVED,
+        )
+        assert draft_question.status == Question.Status.PUBLISHED
+        assert draft_question.reviews.count() == 2
+
+    def test_only_drafts_can_submit(self, draft_question, reviewer1):
+        draft_question.submit_for_review()
+        with pytest.raises(ValidationError):
+            draft_question.submit_for_review()  # already in review
+
+    def test_gate_order_enforced(self, draft_question, reviewer1, reviewer2):
+        draft_question.submit_for_review()
+        with pytest.raises(ValidationError):
+            # gate 2 decision while still in gate 1
+            draft_question.record_review(
+                reviewer=reviewer2,
+                step=2,
+                decision=QuestionReview.Decision.APPROVED,
+            )
+
+    def test_author_cannot_review_own_question(self, draft_question, author):
+        draft_question.submit_for_review()
+        with pytest.raises(ValidationError):
+            draft_question.record_review(
+                reviewer=author,
+                step=1,
+                decision=QuestionReview.Decision.APPROVED,
+            )
+
+    def test_same_reviewer_cannot_pass_both_gates(
+        self, draft_question, reviewer1
+    ):
+        draft_question.submit_for_review()
+        draft_question.record_review(
+            reviewer=reviewer1,
+            step=1,
+            decision=QuestionReview.Decision.APPROVED,
+        )
+        with pytest.raises(ValidationError):
+            draft_question.record_review(
+                reviewer=reviewer1,
+                step=2,
+                decision=QuestionReview.Decision.APPROVED,
+            )
+
+    def test_rejection_requires_comment(self, draft_question, reviewer1):
+        draft_question.submit_for_review()
+        with pytest.raises(ValidationError):
+            draft_question.record_review(
+                reviewer=reviewer1,
+                step=1,
+                decision=QuestionReview.Decision.REJECTED,
+                comment="",
+            )
+
+    def test_rejection_returns_question_to_draft(self, draft_question, reviewer1):
+        draft_question.submit_for_review()
+        draft_question.record_review(
+            reviewer=reviewer1,
+            step=1,
+            decision=QuestionReview.Decision.REJECTED,
+            comment="Answer key is wrong.",
+        )
+        assert draft_question.status == Question.Status.DRAFT
+        review = draft_question.reviews.get()
+        assert review.comment == "Answer key is wrong."
+
+
+class TestQuestionVisibility:
+    """Students see published questions only; authors see their own drafts."""
+
+    def test_student_sees_only_published(
+        self, api, user, published_question, question
+    ):
+        api.force_authenticate(user)
+        response = api.get("/api/v1/questions/")
+        assert response.status_code == 200
+        ids = {row["id"] for row in response.data["results"]}
+        assert published_question.id in ids
+        assert question.id not in ids  # someone else's draft
+
+    def test_author_sees_own_draft(self, api, author, draft_question, question):
+        api.force_authenticate(author)
+        response = api.get("/api/v1/questions/")
+        assert response.status_code == 200
+        ids = {row["id"] for row in response.data["results"]}
+        assert draft_question.id in ids   # own draft
+        assert question.id not in ids      # unowned draft stays hidden
+
+    def test_staff_sees_all_statuses(
+        self, api, staff_user, published_question, question
+    ):
+        api.force_authenticate(staff_user)
+        response = api.get("/api/v1/questions/")
+        assert response.status_code == 200
+        ids = {row["id"] for row in response.data["results"]}
+        assert published_question.id in ids
+        assert question.id in ids  # drafts visible to staff
 
 
 class TestAnswerOptionViewSet:
@@ -66,6 +222,10 @@ class TestAnswerOptionViewSet:
         for field in AnswerOptionViewSet.ordering_fields:
             assert field in model_fields
 
-    def test_viewset_is_routed(self):
-        match = resolve("/api/v1/questions/options/")
-        assert match.func.cls is AnswerOptionViewSet
+    def test_viewsets_are_routed(self):
+        assert (
+            resolve("/api/v1/questions/options/").func.cls is AnswerOptionViewSet
+        )
+        assert (
+            resolve("/api/v1/questions/stems/").func.cls is QuestionStemViewSet
+        )
