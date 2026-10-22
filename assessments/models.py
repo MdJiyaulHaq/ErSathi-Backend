@@ -383,6 +383,16 @@ class ExamAttempt(models.Model):
             return None
         return round(float(self.raw_score / total) * 100, 2)
 
+    def _expire_if_deadline_passed(self):
+        """Past-deadline in-progress attempts grade themselves as-is
+        (auto-submit, like Moodle's timed attempts). Returns True when
+        the attempt was expired."""
+        if self.status == self.Status.IN_PROGRESS and self.deadline:
+            if timezone.now() > self.deadline:
+                self.submit()
+                return True
+        return False
+
     @transaction.atomic
     def record_answer(self, *, slot, selected_option, time_taken=None):
         """Save the answer for one paper slot (the frozen paper is the
@@ -390,6 +400,10 @@ class ExamAttempt(models.Model):
         if self.status != self.Status.IN_PROGRESS:
             raise ValidationError(
                 {"attempt": "This attempt is no longer in progress."}
+            )
+        if self._expire_if_deadline_passed():
+            raise ValidationError(
+                {"attempt": "Time expired — the attempt was auto-submitted."}
             )
         item = self.paper.filter(slot=slot).select_related("question").first()
         if item is None:
@@ -412,7 +426,12 @@ class ExamAttempt(models.Model):
 
     @transaction.atomic
     def submit(self):
-        """Grade the frozen paper, applying the exam's scoring rule."""
+        """Grade the frozen paper, applying the exam's scoring rule.
+
+        Answered, topic-tagged items also feed SkillMastery — exam
+        evidence is knowledge evidence (same signal as practice)."""
+        from progress.services import update_mastery
+
         if self.status != self.Status.IN_PROGRESS:
             raise ValidationError({"attempt": "This attempt is not in progress."})
         total = Decimal("0")
@@ -431,6 +450,12 @@ class ExamAttempt(models.Model):
                     item.marks_awarded = Decimal("0")
             item.save(update_fields=["is_correct", "marks_awarded"])
             total += item.marks_awarded
+            if item.is_correct is not None and item.question.topic_id:
+                update_mastery(
+                    user=self.user,
+                    topic_id=item.question.topic_id,
+                    is_correct=item.is_correct,
+                )
         self.raw_score = total
         self.status = self.Status.COMPLETED
         self.submitted_at = timezone.now()

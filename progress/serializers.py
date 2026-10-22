@@ -1,7 +1,9 @@
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 from progress.models import (
     ChapterProgress,
+    PracticeSession,
     QuestionAttempt,
     ReviewCard,
     SkillMastery,
@@ -45,6 +47,7 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         model = QuestionAttempt
         fields = [
             "id",
+            "session",
             "user",
             "question",
             "selected_answer",
@@ -75,12 +78,18 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         # review card and updates skill mastery atomically.
         request = self.context.get("request")
         user = validated_data.pop("user", None) or request.user
-        return record_practice_answer(
-            user=user,
-            question=validated_data["question"],
-            selected_answer=validated_data.get("selected_answer"),
-            time_taken=validated_data.get("time_taken"),
-        )
+        try:
+            return record_practice_answer(
+                user=user,
+                session=validated_data.pop("session", None),
+                question=validated_data["question"],
+                selected_answer=validated_data.get("selected_answer"),
+                time_taken=validated_data.get("time_taken"),
+            )
+        except DjangoValidationError as exc:
+            # Service/domain errors (e.g. answering a finished session)
+            # must surface as 400, not 500.
+            raise serializers.ValidationError(exc.message_dict) from exc
 
 
 class SkillMasterySerializer(serializers.ModelSerializer):
@@ -131,3 +140,41 @@ class StudyGoalSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["user", "created_at", "updated_at"]
+
+
+class PracticeSessionSerializer(serializers.ModelSerializer):
+    """Scope fields are set at creation; scorecard fields derive from
+    the linked attempts — answers are the source of truth."""
+
+    answered_count = serializers.SerializerMethodField()
+    correct_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = PracticeSession
+        fields = [
+            "id",
+            "user",
+            "chapter",
+            "topic",
+            "difficulty",
+            "question_count",
+            "feedback_immediately",
+            "status",
+            "answered_count",
+            "correct_count",
+            "started_at",
+            "completed_at",
+        ]
+        read_only_fields = [
+            "user",
+            "feedback_immediately",
+            "status",
+            "started_at",
+            "completed_at",
+        ]
+
+    def get_answered_count(self, obj):
+        return obj.attempts.count()
+
+    def get_correct_count(self, obj):
+        return obj.attempts.filter(is_correct=True).count()

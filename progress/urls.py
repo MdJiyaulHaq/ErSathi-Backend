@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from progress.views import (
     ChapterProgressViewSet,
+    PracticeSessionViewSet,
     QuestionAttemptViewSet,
     ReviewCardViewSet,
     SkillMasteryViewSet,
@@ -12,6 +13,9 @@ from progress.views import (
 router = DefaultRouter()
 router.register(
     "question-attempts", QuestionAttemptViewSet, basename="question-attempts"
+)
+router.register(
+    "practice-sessions", PracticeSessionViewSet, basename="practice-sessions"
 )
 router.register(
     "chapter-progress", ChapterProgressViewSet, basename="chapter-progress"

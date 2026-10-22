@@ -15,6 +15,7 @@ Design notes:
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
@@ -58,6 +59,73 @@ class ChapterProgress(models.Model):
         super().save(*args, **kwargs)
 
 
+class PracticeSession(models.Model):
+    """One practice sitting — groups attempts into a session.
+
+    The exam engine has ExamAttempt; practice had no equivalent, so a
+    session was just loose QuestionAttempt rows. The session stores the
+    scope snapshot (what was filtered/drawn) and lifecycle; the scorecard
+    is derived from linked attempts, never stored.
+    """
+
+    class Status(models.TextChoices):
+        IN_PROGRESS = "in_progress", _("In progress")
+        COMPLETED = "completed", _("Completed")
+        ABANDONED = "abandoned", _("Abandoned")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="practice_sessions",
+    )
+    # Scope snapshot — all nullable; null means "any" (e.g. whole program).
+    chapter = models.ForeignKey(
+        Chapter,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="practice_sessions",
+    )
+    topic = models.ForeignKey(
+        Topic,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="practice_sessions",
+    )
+    difficulty = models.CharField(max_length=20, blank=True)
+    question_count = models.PositiveSmallIntegerField(
+        help_text=_("How many questions the session started with.")
+    )
+    feedback_immediately = models.BooleanField(
+        default=True,
+        help_text=_("Snapshot of the user's feedback-mode pref at start."),
+    )
+    status = models.CharField(
+        max_length=15, choices=Status.choices, default=Status.IN_PROGRESS
+    )
+    started_at = models.DateTimeField(auto_now_add=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        verbose_name = _("practice session")
+        verbose_name_plural = _("practice sessions")
+        indexes = [models.Index(fields=["user", "status"])]
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} — practice #{self.pk} ({self.status})"
+
+    def finish(self, *, status=Status.COMPLETED):
+        """Stamp the finish time — answers stay as recorded."""
+        if self.status != self.Status.IN_PROGRESS:
+            raise ValidationError({"session": "Session is already finished."})
+        self.status = status
+        self.completed_at = timezone.now()
+        self.save(update_fields=["status", "completed_at"])
+        return self
+
+
 class QuestionAttempt(models.Model):
     """Append-only practice answer log — repetition is the point."""
 
@@ -69,6 +137,14 @@ class QuestionAttempt(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="question_attempts",
+    )
+    session = models.ForeignKey(
+        PracticeSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attempts",
+        help_text=_("Practice sitting this answer belonged to, if any."),
     )
     question = models.ForeignKey(
         Question, on_delete=models.CASCADE, related_name="attempts"

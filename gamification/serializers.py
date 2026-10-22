@@ -61,9 +61,9 @@ class PointSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             # writable for staff (award-to-others); defaults to request.user
             "user": {"required": False},
-            "value": {"required": True},
+            # value/type carry model defaults — required=True would make
+            # DRF assert; the defaults cover omission.
             "reason": {"required": True},
-            "type": {"required": True},
         }
 
 

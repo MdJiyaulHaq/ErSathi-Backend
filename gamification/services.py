@@ -35,14 +35,23 @@ def award_points(
 ):
     """Append to the points ledger with optional provenance.
 
+    Source-linked awards are idempotent — the uniq_point_per_source
+    constraint makes (user, type, source) one-time, so calling twice
+    for the same action returns the existing row instead of 500ing
+    or double-awarding. Source-less system points append freely.
+
     The Leaderboard increments automatically (see signals).
     """
-    point = Point(user=user, value=value, reason=reason, type=type)
     if source_obj is not None:
-        point.content_type = ContentType.objects.get_for_model(source_obj)
-        point.object_id = source_obj.pk
-    point.save()
-    return point
+        point, _ = Point.objects.get_or_create(
+            user=user,
+            type=type,
+            content_type=ContentType.objects.get_for_model(source_obj),
+            object_id=source_obj.pk,
+            defaults={"value": value, "reason": reason},
+        )
+        return point
+    return Point.objects.create(user=user, value=value, reason=reason, type=type)
 
 
 STREAK_MILESTONES = (7, 30, 100, 365)

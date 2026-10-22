@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff
 from progress.models import (
     ChapterProgress,
+    PracticeSession,
     QuestionAttempt,
     ReviewCard,
     SkillMastery,
@@ -18,6 +20,7 @@ from progress.services import due_review_cards
 
 from .serializers import (
     ChapterProgressSerializer,
+    PracticeSessionSerializer,
     QuestionAttemptSerializer,
     ReviewCardSerializer,
     SkillMasterySerializer,
@@ -49,7 +52,58 @@ class QuestionAttemptViewSet(viewsets.ModelViewSet):
         serializer.save(user=self.request.user)
 
 
-class ChapterProgressViewSet(viewsets.ModelViewSet):
+class PracticeSessionViewSet(viewsets.ModelViewSet):
+    """A practice sitting: create at start, link attempts, finish or
+    abandon at the end. Scorecard fields derive from linked attempts."""
+
+    serializer_class = PracticeSessionSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["chapter", "topic", "status"]
+    ordering_fields = ["started_at", "completed_at"]
+    ordering = ["-started_at"]
+    pagination_class = PageNumberPagination
+    http_method_names = ["get", "post", "head", "options"]  # immutable rows
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return PracticeSession.objects.none()
+        return PracticeSession.objects.filter(user=self.request.user).prefetch_related(
+            "attempts"
+        )
+
+    def perform_create(self, serializer):
+        profile = getattr(self.request.user, "student_profile", None)
+        serializer.save(
+            user=self.request.user,
+            feedback_immediately=(
+                profile.show_feedback_immediately if profile else True
+            ),
+        )
+
+    @action(detail=True, methods=["post"])
+    def finish(self, request, pk=None):
+        session = self.get_object()
+        try:
+            session.finish()
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=400)
+        return Response(self.get_serializer(session).data)
+
+    @action(detail=True, methods=["post"])
+    def abandon(self, request, pk=None):
+        session = self.get_object()
+        try:
+            session.finish(status=PracticeSession.Status.ABANDONED)
+        except ValidationError as exc:
+            return Response(exc.message_dict, status=400)
+        return Response(self.get_serializer(session).data)
+
+
+class ChapterProgressViewSet(viewsets.ReadOnlyModelViewSet):
+    """Derived rollup — recomputed from attempts server-side on every
+    practice answer. Clients can read but never write (would drift)."""
+
     queryset = ChapterProgress.objects.select_related("user", "chapter")
     serializer_class = ChapterProgressSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
@@ -66,9 +120,6 @@ class ChapterProgressViewSet(viewsets.ModelViewSet):
         if self.request.user.is_staff:
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
-
-    def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
 
 
 class SkillMasteryViewSet(viewsets.ReadOnlyModelViewSet):

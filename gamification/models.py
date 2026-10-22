@@ -85,6 +85,15 @@ class Point(models.Model):
         verbose_name = _("point")
         verbose_name_plural = _("points")
         indexes = [models.Index(fields=["user", "created_at"])]
+        constraints = [
+            # A source-linked award is a one-time award for that source —
+            # this makes award_points idempotent against double-calling.
+            models.UniqueConstraint(
+                fields=["user", "type", "content_type", "object_id"],
+                condition=models.Q(content_type__isnull=False),
+                name="uniq_point_per_source",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.user.get_full_name()} - {self.value} points"
