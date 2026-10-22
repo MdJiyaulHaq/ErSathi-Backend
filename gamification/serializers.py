@@ -53,9 +53,22 @@ class PointSerializer(serializers.ModelSerializer):
 
 
 class LeaderboardSerializer(serializers.ModelSerializer):
+    user_name = serializers.SerializerMethodField()
+
     class Meta:
         model = Leaderboard
-        fields = ["id", "user", "period", "period_key", "total_points", "last_updated"]
+        fields = [
+            "id",
+            "user",
+            "user_name",
+            "period",
+            "period_key",
+            "total_points",
+            "last_updated",
+        ]
+
+    def get_user_name(self, obj):
+        return obj.user.get_full_name() or obj.user.username
 
 
 class StreakSerializer(serializers.ModelSerializer):

@@ -70,10 +70,30 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
 
 
 class BookmarkedItemSerializer(serializers.ModelSerializer):
+    target_model = serializers.CharField(
+        source="content_type.model", read_only=True
+    )
+    target_label = serializers.SerializerMethodField()
+
     class Meta:
         model = BookmarkedItem
-        fields = ["id", "user", "content_type", "object_id", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "content_type",
+            "object_id",
+            "target_model",
+            "target_label",
+            "created_at",
+        ]
         read_only_fields = ["user", "created_at"]
+
+    def get_target_label(self, obj):
+        return (
+            str(obj.content_object)
+            if obj.content_object
+            else f"#{obj.object_id}"
+        )
 
 
 class CommentSerializer(serializers.ModelSerializer):
