@@ -1,3 +1,4 @@
+from django.contrib.contenttypes.models import ContentType
 from rest_framework import serializers
 
 from engagement.models import (
@@ -69,17 +70,34 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
         ]
 
 
+#: model name -> (app_label, model) for targets users may bookmark.
+#: Whitelist — prevents pinning arbitrary internal models.
+BOOKMARKABLE_MODELS = {
+    "question": ("questions", "question"),
+    "chapter": ("taxonomy", "chapter"),
+    "studymaterial": ("study_materials", "studymaterial"),
+}
+
+
 class BookmarkedItemSerializer(serializers.ModelSerializer):
     target_model = serializers.CharField(
         source="content_type.model", read_only=True
     )
     target_label = serializers.SerializerMethodField()
+    # Write-only alias so clients send {'model': 'question', ...}
+    # instead of knowing ContentType ids.
+    model = serializers.CharField(
+        write_only=True,
+        required=False,
+        help_text="Friendly target name, e.g. 'question'.",
+    )
 
     class Meta:
         model = BookmarkedItem
         fields = [
             "id",
             "user",
+            "model",
             "content_type",
             "object_id",
             "target_model",
@@ -87,6 +105,24 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["user", "created_at"]
+        extra_kwargs = {"content_type": {"required": False}}
+
+    def validate(self, attrs):
+        name = attrs.pop("model", None)
+        if name is not None:
+            target = BOOKMARKABLE_MODELS.get(name)
+            if target is None:
+                raise serializers.ValidationError(
+                    {"model": f"Unsupported bookmark target '{name}'."}
+                )
+            attrs["content_type"] = ContentType.objects.get(
+                app_label=target[0], model=target[1]
+            )
+        elif self.instance is None and not attrs.get("content_type"):
+            raise serializers.ValidationError(
+                "model or content_type is required."
+            )
+        return attrs
 
     def get_target_label(self, obj):
         return (

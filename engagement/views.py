@@ -1,5 +1,8 @@
+import django_filters
+from django.db import IntegrityError
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
@@ -14,6 +17,17 @@ from .serializers import (
     TagSerializer,
     UserNoteSerializer,
 )
+
+
+class BookmarkedItemFilter(django_filters.FilterSet):
+    """?model=question&object_id=123 — bookmark-state lookup without
+    clients needing ContentType ids."""
+
+    model = django_filters.CharFilter(field_name="content_type__model")
+
+    class Meta:
+        model = BookmarkedItem
+        fields = ["model", "object_id", "content_type"]
 
 
 class TagViewSet(viewsets.ModelViewSet):
@@ -103,7 +117,7 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
     serializer_class = BookmarkedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["content_type", "object_id"]
+    filterset_class = BookmarkedItemFilter
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
     pagination_class = PageNumberPagination
@@ -117,7 +131,13 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
         return qs.filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        # content_type resolves in validate() — after run_validators —
+        # so the model's unique_together is the backstop; surface the
+        # IntegrityError as a clean 400 rather than a 500.
+        try:
+            serializer.save(user=self.request.user)
+        except IntegrityError:
+            raise ValidationError({"detail": "Already bookmarked."})
 
 
 class CommentViewSet(viewsets.ModelViewSet):
