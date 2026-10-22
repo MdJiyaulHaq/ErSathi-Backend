@@ -15,6 +15,9 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
     chapter_number = serializers.IntegerField(
         source="chapter.chapter_number", read_only=True
     )
+    subject_name = serializers.CharField(
+        source="chapter.subject.name", read_only=True
+    )
 
     class Meta:
         model = ChapterProgress
@@ -24,6 +27,7 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
             "chapter",
             "chapter_title",
             "chapter_number",
+            "subject_name",
             "completion_percentage",
             "start_date",
             "completion_date",
