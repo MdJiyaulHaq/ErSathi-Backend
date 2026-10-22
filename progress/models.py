@@ -243,3 +243,33 @@ class ReviewLog(models.Model):
         return (
             f"{self.card} — rating {self.rating} at {self.reviewed_at:%Y-%m-%d}"
         )
+
+
+class StudyGoal(models.Model):
+    """A user's daily practice target — Duolingo's daily-goal mechanic.
+
+    One row per user (upserted, never duplicated). Today's progress is
+    derived live from QuestionAttempt rather than stored, so it can
+    never drift out of sync with the practice log.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="study_goal",
+    )
+    daily_question_target = models.PositiveSmallIntegerField(
+        default=20,
+        validators=[MinValueValidator(1), MaxValueValidator(500)],
+        help_text=_("Questions the user aims to answer per day."),
+    )
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = _("study goal")
+        verbose_name_plural = _("study goals")
+
+    def __str__(self):
+        return f"{self.user.get_full_name()} — {self.daily_question_target}/day"

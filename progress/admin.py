@@ -7,6 +7,7 @@ from .models import (
     ReviewCard,
     ReviewLog,
     SkillMastery,
+    StudyGoal,
 )
 
 
@@ -139,3 +140,17 @@ class ReviewLogAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request):
         return False
+
+
+@admin.register(StudyGoal)
+class StudyGoalAdmin(admin.ModelAdmin):
+    list_display = (
+        "user",
+        "daily_question_target",
+        "is_active",
+        "updated_at",
+    )
+    list_filter = ("is_active", "daily_question_target")
+    search_fields = ("user__username", "user__email")
+    raw_id_fields = ("user",)
+    list_editable = ("daily_question_target", "is_active")

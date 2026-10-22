@@ -85,7 +85,7 @@ class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = LeaderboardSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["user", "total_points", "last_updated"]
+    filterset_fields = ["user", "period", "period_key", "total_points", "last_updated"]
     search_fields = ["user__username"]
     ordering_fields = ["total_points", "last_updated"]
     ordering = ["-total_points"]

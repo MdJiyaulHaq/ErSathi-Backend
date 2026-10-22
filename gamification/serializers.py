@@ -55,7 +55,7 @@ class PointSerializer(serializers.ModelSerializer):
 class LeaderboardSerializer(serializers.ModelSerializer):
     class Meta:
         model = Leaderboard
-        fields = ["id", "user", "total_points", "last_updated"]
+        fields = ["id", "user", "period", "period_key", "total_points", "last_updated"]
 
 
 class StreakSerializer(serializers.ModelSerializer):

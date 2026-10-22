@@ -1,6 +1,12 @@
 from rest_framework import serializers
 
-from progress.models import ChapterProgress, QuestionAttempt, ReviewCard, SkillMastery
+from progress.models import (
+    ChapterProgress,
+    QuestionAttempt,
+    ReviewCard,
+    SkillMastery,
+    StudyGoal,
+)
 from progress.services import record_practice_answer
 
 
@@ -91,3 +97,17 @@ class ReviewCardSerializer(serializers.ModelSerializer):
             "lapses",
         ]
         read_only_fields = fields
+
+
+class StudyGoalSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = StudyGoal
+        fields = [
+            "id",
+            "user",
+            "daily_question_target",
+            "is_active",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["user", "created_at", "updated_at"]

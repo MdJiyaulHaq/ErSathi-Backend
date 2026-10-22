@@ -91,14 +91,34 @@ class Point(models.Model):
 
 
 class Leaderboard(models.Model):
-    """Materialized all-time totals — incremented in the same transaction
-    as each Point insert (never re-SUMmed from the ledger)."""
+    """Materialized point totals per (user, period, period_key).
 
-    user = models.OneToOneField(
+    Incremented in the same transaction as each Point insert (never
+    re-SUMmed from the ledger). Each user gets one row per period
+    bucket: all-time, the current ISO week, and the current month —
+    so weekly/monthly boards reset naturally as time passes.
+    """
+
+    class Period(models.TextChoices):
+        ALL_TIME = "all_time", _("All time")
+        WEEKLY = "weekly", _("Weekly")
+        MONTHLY = "monthly", _("Monthly")
+
+    user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="leaderboard",
+        related_name="leaderboard_entries",
     )
+    period = models.CharField(
+        max_length=10,
+        choices=Period.choices,
+        default=Period.ALL_TIME,
+        db_index=True,
+    )
+    # Bucket the row belongs to: "all" for all-time, "2026-W43" for
+    # weekly, "2026-10" for monthly. Old buckets persist as history.
+    # Default "all" safely migrates pre-existing rows to all-time.
+    period_key = models.CharField(max_length=10, default="all")
     total_points = models.PositiveIntegerField(default=0)
     last_updated = models.DateTimeField(auto_now=True)
 
@@ -106,11 +126,15 @@ class Leaderboard(models.Model):
         ordering = ["-total_points"]
         verbose_name = _("leaderboard")
         verbose_name_plural = _("leaderboards")
+        unique_together = [("user", "period", "period_key")]
+        indexes = [
+            models.Index(fields=["period", "period_key", "-total_points"]),
+        ]
 
     def __str__(self):
         return (
             f"{self.user.get_full_name()} - {self.total_points} points "
-            f"(Last updated: {self.last_updated})"
+            f"({self.period}:{self.period_key})"
         )
 
 

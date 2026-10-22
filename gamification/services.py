@@ -4,7 +4,25 @@ and assessments stay decoupled from gamification."""
 
 from django.contrib.contenttypes.models import ContentType
 
-from .models import Point, Streak
+from .models import Leaderboard, Point, Streak
+
+
+def current_period_keys(when=None):
+    """The (period, period_key) buckets a point belongs to right now.
+
+    All-time is a single bucket; weekly uses ISO year-week
+    (``2026-W43``), monthly uses year-month (``2026-10``). Old buckets
+    simply stop receiving increments — natural period resets.
+    """
+    from django.utils import timezone
+
+    when = when or timezone.localdate()
+    iso_year, iso_week, _ = when.isocalendar()
+    return (
+        (Leaderboard.Period.ALL_TIME, "all"),
+        (Leaderboard.Period.WEEKLY, f"{iso_year}-W{iso_week:02d}"),
+        (Leaderboard.Period.MONTHLY, f"{when:%Y-%m}"),
+    )
 
 
 def award_points(
@@ -27,8 +45,15 @@ def award_points(
     return point
 
 
+STREAK_MILESTONES = (7, 30, 100, 365)
+
+
 def touch_streak(user):
-    """Record today's activity; extend or reset the streak accordingly."""
+    """Record today's activity; extend or reset the streak accordingly.
+
+    Crossing a milestone (7/30/100/365 days) notifies the user — a
+    Duolingo-style retention nudge.
+    """
     from datetime import timedelta
 
     from django.utils import timezone
@@ -44,4 +69,16 @@ def touch_streak(user):
     streak.last_active_date = today
     streak.longest_count = max(streak.longest_count, streak.current_count)
     streak.save()
+
+    if streak.current_count in STREAK_MILESTONES:
+        from core.models import Notification
+        from core.services import notify
+
+        notify(
+            user,
+            message=(
+                f"{streak.current_count}-day streak — keep it going!"
+            ),
+            type=Notification.NotificationType.STREAK,
+        )
     return streak

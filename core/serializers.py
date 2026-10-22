@@ -1,6 +1,23 @@
 from rest_framework import serializers
 
-from .models import StudentProfile
+from .models import Notification, StudentProfile
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = [
+            "id",
+            "type",
+            "message",
+            "link",
+            "is_read",
+            "created_at",
+            "read_at",
+        ]
+        # Notifications are produced by the system — clients only read
+        # and mark-as-read (via dedicated actions, never direct writes).
+        read_only_fields = fields
 
 
 class StudentProfileSerializer(serializers.ModelSerializer):

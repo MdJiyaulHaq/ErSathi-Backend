@@ -38,11 +38,11 @@ class PointAdmin(admin.ModelAdmin):
 
 @admin.register(Leaderboard)
 class LeaderboardAdmin(admin.ModelAdmin):
-    list_display = ("user", "total_points", "last_updated")
+    list_display = ("user", "period", "period_key", "total_points", "last_updated")
     search_fields = ("user__username", "user__email")
     ordering = ("-total_points",)
     autocomplete_fields = ["user"]
-    list_filter = ("total_points",)
+    list_filter = ("period", "period_key")
 
     def has_add_permission(self, request):
         return False

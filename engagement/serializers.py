@@ -1,6 +1,13 @@
 from rest_framework import serializers
 
-from engagement.models import LikedItem, Tag, UserNote
+from engagement.models import (
+    BookmarkedItem,
+    Comment,
+    FlaggedItem,
+    LikedItem,
+    Tag,
+    UserNote,
+)
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -34,4 +41,86 @@ class UserNoteSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "A note needs a question or a topic."
             )
+        return data
+
+
+class FlaggedItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FlaggedItem
+        fields = [
+            "id",
+            "user",
+            "content_type",
+            "object_id",
+            "reason",
+            "detail",
+            "status",
+            "created_at",
+            "resolved_at",
+            "resolved_by",
+        ]
+        # Status workflow is staff-owned — flaggers only report.
+        read_only_fields = [
+            "user",
+            "status",
+            "created_at",
+            "resolved_at",
+            "resolved_by",
+        ]
+
+
+class BookmarkedItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BookmarkedItem
+        fields = ["id", "user", "content_type", "object_id", "created_at"]
+        read_only_fields = ["user", "created_at"]
+
+
+class CommentSerializer(serializers.ModelSerializer):
+    reply_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Comment
+        fields = [
+            "id",
+            "user",
+            "content_type",
+            "object_id",
+            "parent",
+            "body",
+            "reply_count",
+            "is_deleted",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "user",
+            "reply_count",
+            "is_deleted",
+            "created_at",
+            "updated_at",
+        ]
+
+    def validate(self, data):
+        parent = data.get("parent", getattr(self.instance, "parent", None))
+        if parent is not None:
+            ct = data.get("content_type", getattr(self.instance, "content_type", None))
+            oid = data.get("object_id", getattr(self.instance, "object_id", None))
+            same_target = (
+                ct is not None
+                and parent.content_type_id == ct.pk
+                and oid == parent.object_id
+            )
+            if not same_target:
+                raise serializers.ValidationError(
+                    {"parent": "A reply must target the same object "
+                               "as its parent comment."}
+                )
+            if parent.parent_id:
+                raise serializers.ValidationError(
+                    {"parent": "Replies can only nest one level deep."}
+                )
+        body = data.get("body", getattr(self.instance, "body", ""))
+        if not body.strip():
+            raise serializers.ValidationError({"body": "Comment cannot be empty."})
         return data

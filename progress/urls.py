@@ -6,6 +6,7 @@ from progress.views import (
     QuestionAttemptViewSet,
     ReviewCardViewSet,
     SkillMasteryViewSet,
+    StudyGoalViewSet,
 )
 
 router = DefaultRouter()
@@ -17,6 +18,7 @@ router.register(
 )
 router.register("skill-mastery", SkillMasteryViewSet, basename="skill-mastery")
 router.register("review-cards", ReviewCardViewSet, basename="review-cards")
+router.register("study-goals", StudyGoalViewSet, basename="study-goals")
 
 urlpatterns = [
     path("", include(router.urls)),

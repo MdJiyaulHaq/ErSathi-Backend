@@ -85,6 +85,9 @@ class Notification(models.Model):
     class NotificationType(models.TextChoices):
         EXAM = "EXAM", "Exam"
         MATERIAL = "STUDY_MATERIAL", "Study Material"
+        BADGE = "BADGE", "Badge"
+        STREAK = "STREAK", "Streak"
+        REVIEW = "REVIEW", "Question Review"
         SYSTEM = "SYSTEM", "System"
         ANNOUNCEMENT = "ANNOUNCEMENT", "Announcement"
 

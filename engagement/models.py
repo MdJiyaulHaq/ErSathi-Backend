@@ -124,3 +124,147 @@ class UserNote(models.Model):
     def __str__(self):
         target = self.question or self.topic
         return f"Note by {self.user} on {target}"
+
+
+class FlaggedItem(models.Model):
+    """A user's report on any content object — broken questions,
+    wrong answers, typos, inappropriate material.
+
+    Reviewers triage these from the admin/API; the flag workflow is
+    generic so flags work on questions today and anything else later.
+    """
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        REVIEWED = "reviewed", "Reviewed"
+        RESOLVED = "resolved", "Resolved"
+        DISMISSED = "dismissed", "Dismissed"
+
+    class Reason(models.TextChoices):
+        WRONG_ANSWER = "wrong_answer", "Wrong answer"
+        UNCLEAR = "unclear", "Unclear / poorly worded"
+        TYPO = "typo", "Typo / formatting"
+        INAPPROPRIATE = "inappropriate", "Inappropriate content"
+        OTHER = "other", "Other"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="flags",
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey()
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    detail = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.OPEN, db_index=True
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_flags",
+    )
+
+    class Meta:
+        verbose_name = "flagged item"
+        verbose_name_plural = "flagged items"
+        ordering = ["-created_at"]
+        # One flag per user per object — duplicates add noise, not signal.
+        unique_together = ("user", "content_type", "object_id")
+        indexes = [
+            models.Index(fields=["content_type", "object_id"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user} flagged {self.content_type.model}#{self.object_id}"
+
+
+class BookmarkedItem(models.Model):
+    """A user's saved-for-later marker on any content object.
+
+    Distinct from LikedItem: a like is a signal of approval (feeds
+    ranking), a bookmark is a personal retrieval queue.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="bookmarks",
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "bookmarked item"
+        verbose_name_plural = "bookmarked items"
+        ordering = ["-created_at"]
+        unique_together = ("user", "content_type", "object_id")
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
+    def __str__(self):
+        return f"{self.user} bookmarked {self.content_type.model}#{self.object_id}"
+
+
+class Comment(models.Model):
+    """A discussion comment on any content object, with one level of
+    threading via `parent` (replies to replies flatten onto the parent).
+
+    Soft-deleted rather than removed so reply threads never show
+    dangling "comment deleted" ghosts with missing context.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="comments",
+    )
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveIntegerField()
+    content_object = GenericForeignKey()
+    parent = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="replies",
+    )
+    body = models.TextField()
+    is_deleted = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "comment"
+        verbose_name_plural = "comments"
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["content_type", "object_id"]),
+            models.Index(fields=["parent"]),
+        ]
+
+    def clean(self):
+        super().clean()
+        if not self.parent_id:
+            return
+        # A reply must discuss the same object as its parent — no
+        # cross-object threads.
+        if (
+            self.parent.content_type_id != self.content_type_id
+            or self.parent.object_id != self.object_id
+        ):
+            raise ValidationError(
+                "A reply must target the same object as its parent comment."
+            )
+        if self.parent.parent_id:
+            raise ValidationError("Replies can only nest one level deep.")
+
+    def __str__(self):
+        return f"{self.user} on {self.content_type.model}#{self.object_id}"

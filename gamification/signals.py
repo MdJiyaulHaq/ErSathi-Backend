@@ -13,16 +13,22 @@ from assessments.models import ExamAttempt
 from progress.models import QuestionAttempt
 
 from .models import Leaderboard, Point
-from .services import touch_streak
+from .services import current_period_keys, touch_streak
 
 
 @receiver(post_save, sender=Point)
 def update_leaderboard(sender, instance, created, **kwargs):
-    if created:
-        Leaderboard.objects.get_or_create(user=instance.user)
-        Leaderboard.objects.filter(user=instance.user).update(
-            total_points=F("total_points") + instance.value
+    """Increment every active period bucket for this user — all-time,
+    current ISO week, and current month — atomically per row."""
+    if not created:
+        return
+    for period, period_key in current_period_keys(instance.created_at.date()):
+        Leaderboard.objects.get_or_create(
+            user=instance.user, period=period, period_key=period_key
         )
+        Leaderboard.objects.filter(
+            user=instance.user, period=period, period_key=period_key
+        ).update(total_points=F("total_points") + instance.value)
 
 
 @receiver(post_save, sender=QuestionAttempt)

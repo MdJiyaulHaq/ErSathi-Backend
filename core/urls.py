@@ -9,6 +9,9 @@ router = routers.DefaultRouter()
 router.register(
     "student-profiles", views.StudentProfileViewSet, basename="student-profile"
 )
+router.register(
+    "notifications", views.NotificationViewSet, basename="notification"
+)
 
 urlpatterns = [
     path("", include(router.urls)),

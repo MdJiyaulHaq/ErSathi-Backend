@@ -4,10 +4,10 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 
-from core.models import StudentProfile
-from core.serializers import StudentProfileSerializer
+from core.models import Notification, StudentProfile
+from core.serializers import NotificationSerializer, StudentProfileSerializer
 
 from .permissions import IsOwnerOrStaff
 
@@ -56,3 +56,51 @@ class StudentProfileViewSet(ModelViewSet):
                 return Response(serializer.data)
             except StudentProfile.DoesNotExist:
                 return Response({"detail": "Profile not found."}, status=404)
+
+
+class NotificationViewSet(ReadOnlyModelViewSet):
+    """Per-user inbox — read-only except the mark-read actions.
+
+    Notifications are produced by domain signals (badges, reviews,
+    streaks) or staff announcements; users never create or edit them.
+    """
+
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["type", "is_read"]
+    ordering_fields = ["created_at"]
+    ordering = ["-created_at"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Notification.objects.none()
+        qs = Notification.objects.all()
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(user=self.request.user)
+
+    @action(detail=True, methods=["post"])
+    def mark_read(self, request, pk=None):
+        from django.utils import timezone
+
+        notification = self.get_object()
+        if not notification.is_read:
+            notification.is_read = True
+            notification.read_at = timezone.now()
+            notification.save(update_fields=["is_read", "read_at"])
+        return Response(NotificationSerializer(notification).data)
+
+    @action(detail=False, methods=["post"])
+    def mark_all_read(self, request):
+        from django.utils import timezone
+
+        updated = self.get_queryset().filter(is_read=False).update(
+            is_read=True, read_at=timezone.now()
+        )
+        return Response({"marked_read": updated})
+
+    @action(detail=False, methods=["get"])
+    def unread_count(self, request):
+        count = self.get_queryset().filter(is_read=False).count()
+        return Response({"unread": count})

@@ -7,7 +7,13 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff
-from progress.models import ChapterProgress, QuestionAttempt, ReviewCard, SkillMastery
+from progress.models import (
+    ChapterProgress,
+    QuestionAttempt,
+    ReviewCard,
+    SkillMastery,
+    StudyGoal,
+)
 from progress.services import due_review_cards
 
 from .serializers import (
@@ -15,6 +21,7 @@ from .serializers import (
     QuestionAttemptSerializer,
     ReviewCardSerializer,
     SkillMasterySerializer,
+    StudyGoalSerializer,
 )
 
 
@@ -108,3 +115,69 @@ class ReviewCardViewSet(viewsets.ReadOnlyModelViewSet):
         cards = due_review_cards(request.user)
         serializer = self.get_serializer(cards, many=True)
         return Response(serializer.data)
+
+
+class StudyGoalViewSet(viewsets.ModelViewSet):
+    """One daily-goal row per user — creating twice updates instead of
+    erroring (upsert), since there's nothing to choose between rows."""
+
+    serializer_class = StudyGoalSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["is_active", "daily_question_target"]
+    ordering_fields = ["updated_at"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return StudyGoal.objects.none()
+        qs = StudyGoal.objects.select_related("user")
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(user=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        # Idempotent upsert — OneToOne makes a second POST meaningless.
+        from rest_framework import status as drf_status
+
+        goal, created = StudyGoal.objects.get_or_create(
+            user=request.user,
+            defaults={"daily_question_target": request.data.get(
+                "daily_question_target", 20
+            )},
+        )
+        if not created:
+            for field in ("daily_question_target", "is_active"):
+                if field in request.data:
+                    setattr(goal, field, request.data[field])
+            goal.save()
+        serializer = self.get_serializer(goal)
+        return Response(
+            serializer.data,
+            status=drf_status.HTTP_201_CREATED if created else drf_status.HTTP_200_OK,
+        )
+
+    @action(detail=False, methods=["get"])
+    def today(self, request):
+        """Today's progress against the daily target, derived live from
+        the append-only practice log — it can never drift out of sync."""
+        from django.utils import timezone
+
+        goal, _ = StudyGoal.objects.get_or_create(user=request.user)
+        today = timezone.localdate()
+        attempts = QuestionAttempt.objects.filter(
+            user=request.user, answered_at__date=today
+        )
+        answered = attempts.count()
+        correct = attempts.filter(is_correct=True).count()
+        target = goal.daily_question_target
+        return Response(
+            {
+                "date": today,
+                "target": target,
+                "answered": answered,
+                "correct": correct,
+                "remaining": max(0, target - answered),
+                "goal_met": answered >= target,
+                "is_active": goal.is_active,
+            }
+        )

@@ -5,8 +5,15 @@ from rest_framework.pagination import PageNumberPagination
 
 from core.permissions import IsAdminOrReadOnly, IsOwnerOrStaff
 
-from .models import LikedItem, Tag, UserNote
-from .serializers import LikedItemSerializer, TagSerializer, UserNoteSerializer
+from .models import BookmarkedItem, Comment, FlaggedItem, LikedItem, Tag, UserNote
+from .serializers import (
+    BookmarkedItemSerializer,
+    CommentSerializer,
+    FlaggedItemSerializer,
+    LikedItemSerializer,
+    TagSerializer,
+    UserNoteSerializer,
+)
 
 
 class TagViewSet(viewsets.ModelViewSet):
@@ -43,6 +50,107 @@ class LikedItemViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+class FlaggedItemViewSet(viewsets.ModelViewSet):
+    """Content reports — users create/see their own; staff triage all.
+
+    Reporters can't edit status (staff-only via serializer), and can't
+    delete a flag once triaged (staff only).
+    """
+
+    queryset = FlaggedItem.objects.select_related("user", "content_type")
+    serializer_class = FlaggedItemSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["content_type", "object_id", "reason", "status"]
+    ordering_fields = ["created_at"]
+    ordering = ["-created_at"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return FlaggedItem.objects.none()
+        qs = super().get_queryset()
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    def perform_update(self, serializer):
+        # Staff resolving a flag stamps who/when automatically.
+        from django.utils import timezone
+
+        status = serializer.validated_data.get("status")
+        if status in (
+            FlaggedItem.Status.RESOLVED,
+            FlaggedItem.Status.DISMISSED,
+            FlaggedItem.Status.REVIEWED,
+        ):
+            serializer.save(
+                resolved_by=self.request.user, resolved_at=timezone.now()
+            )
+        else:
+            serializer.save()
+
+
+class BookmarkedItemViewSet(viewsets.ModelViewSet):
+    """Personal bookmarks — users manage their own saved-for-later queue."""
+
+    queryset = BookmarkedItem.objects.select_related("user", "content_type")
+    serializer_class = BookmarkedItemSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["content_type", "object_id"]
+    ordering_fields = ["created_at"]
+    ordering = ["-created_at"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return BookmarkedItem.objects.none()
+        qs = super().get_queryset()
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+class CommentViewSet(viewsets.ModelViewSet):
+    """Discussion threads on any object — everyone reads, authors edit
+    their own, deletes are soft (is_deleted) to preserve thread context."""
+
+    serializer_class = CommentSerializer
+    permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
+    filter_backends = [DjangoFilterBackend, OrderingFilter]
+    filterset_fields = ["content_type", "object_id", "parent"]
+    ordering_fields = ["created_at"]
+    ordering = ["created_at"]
+    pagination_class = PageNumberPagination
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Comment.objects.none()
+        # Comments are public discussion — no owner scoping on read.
+        # reply_count is annotated for the serializer.
+        from django.db.models import Count
+
+        return Comment.objects.select_related("user", "content_type").annotate(
+            reply_count=Count("replies", distinct=True)
+        )
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    def perform_destroy(self, instance):
+        # Soft-delete keeps replies readable ("[deleted]" placeholder).
+        instance.is_deleted = True
+        instance.body = ""
+        instance.save(update_fields=["is_deleted", "body", "updated_at"])
 
 
 class UserNoteViewSet(viewsets.ModelViewSet):
