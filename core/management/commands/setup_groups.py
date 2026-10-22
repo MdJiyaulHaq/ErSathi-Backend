@@ -3,7 +3,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 
 from core.models import StudentProfile, Notification
-from subjects.models import Subject, Chapter
+from taxonomy.models import Subject, Chapter
 from study_materials.models import StudyMaterial
 from questions.models import Question, AnswerOption
 from assessments.models import Exam, ExamAttempt

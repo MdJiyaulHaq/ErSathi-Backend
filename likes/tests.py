@@ -5,7 +5,7 @@ from django.contrib.contenttypes.models import ContentType
 
 from core.permissions import _owner_matches
 from likes.models import LikedItem
-from subjects.models import Subject
+from taxonomy.models import Subject
 
 pytestmark = pytest.mark.django_db
 

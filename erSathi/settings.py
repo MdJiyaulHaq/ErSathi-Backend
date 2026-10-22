@@ -64,8 +64,7 @@ if DEBUG:
 
 LOCAL_APPS = [
     "core.apps.CoreConfig",
-    "disciplines.apps.DisciplinesConfig",
-    "subjects.apps.SubjectsConfig",
+    "taxonomy.apps.TaxonomyConfig",
     "study_materials.apps.StudyMaterialsConfig",
     "questions.apps.QuestionsConfig",
     "assessments.apps.AssessmentsConfig",

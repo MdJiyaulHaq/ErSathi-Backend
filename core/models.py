@@ -4,7 +4,7 @@ from django.core.validators import MinLengthValidator, RegexValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
-from disciplines.models import Discipline
+from taxonomy.models import Program
 
 # core models
 
@@ -47,7 +47,7 @@ class StudentProfile(models.Model):
     last_name = models.CharField(max_length=55, default="")
     university = models.CharField(max_length=255, default="")
     program = models.ForeignKey(
-        Discipline,
+        Program,
         on_delete=models.PROTECT,
         related_name="students",
     )

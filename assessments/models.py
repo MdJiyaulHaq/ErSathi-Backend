@@ -5,7 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
-from subjects.models import Subject
+from taxonomy.models import Subject
 
 
 # assessments models

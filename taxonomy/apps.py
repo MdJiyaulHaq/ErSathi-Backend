@@ -1,6 +1,6 @@
 from django.apps import AppConfig
 
 
-class DisciplinesConfig(AppConfig):
+class TaxonomyConfig(AppConfig):
     default_auto_field = "django.db.models.BigAutoField"
-    name = "disciplines"
+    name = "taxonomy"

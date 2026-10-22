@@ -30,9 +30,8 @@ admin.site.index_title = "Admin"
 # breaking changes ship under /api/v2/ without touching consumers.
 api_v1_patterns = [
     path("", include("core.urls")),
-    path("subjects/", include("subjects.urls")),
+    path("", include("taxonomy.urls")),
     path("study-materials/", include("study_materials.urls")),
-    path("disciplines/", include("disciplines.urls")),
     path("questions/", include("questions.urls")),
     path("assessments/", include("assessments.urls")),
     path("progress/", include("progress.urls")),

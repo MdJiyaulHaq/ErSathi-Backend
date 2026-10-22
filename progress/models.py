@@ -5,7 +5,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from questions.models import AnswerOption, Question
-from subjects.models import Chapter
+from taxonomy.models import Chapter
 
 # progress models
 

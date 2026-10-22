@@ -5,7 +5,7 @@ from django.core.validators import FileExtensionValidator
 from django.db import models
 from smart_selects.db_fields import ChainedForeignKey
 
-from subjects.models import Chapter, Subject
+from taxonomy.models import Chapter, Subject
 
 
 class StudyMaterial(models.Model):

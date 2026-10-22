@@ -3,7 +3,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from smart_selects.db_fields import ChainedForeignKey
 
-from subjects.models import Chapter, Subject
+from taxonomy.models import Chapter, Subject
 
 
 class Question(models.Model):
