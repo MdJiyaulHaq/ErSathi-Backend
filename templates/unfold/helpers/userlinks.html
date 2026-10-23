@@ -1,0 +1,30 @@
+{% load i18n static unfold %}
+
+<div class="flex flex-row gap-4 items-center ml-auto">
+    {% comment %}
+        Stock unfold header controls, extended with two permanently
+        visible items: "Visit site" (FRONTEND_URL via SITE_URL) and the
+        compact theme dropdown — both also live in the bottom-left
+        user menu (account_links / theme_switch).
+    {% endcomment %}
+
+    {% if site_url %}
+        <a href="{{ site_url }}" target="_blank"
+           class="flex items-center gap-1.5 px-3 py-2 rounded-default text-sm font-medium hover:bg-base-100 hover:text-base-700 dark:hover:bg-base-700 dark:hover:text-base-200">
+            <span class="material-symbols-outlined text-lg">open_in_new</span>
+            {% trans "Visit site" %}
+        </a>
+    {% endif %}
+
+    {% include "unfold/helpers/theme_switch_dropdown.html" %}
+
+    {% if environment %}
+        {% include "unfold/helpers/label.html" with text=environment.0 type=environment.1 %}
+    {% endif %}
+
+    {% action_list %}
+
+    {% if nav_global_side %}
+        {{ nav_global_side }}
+    {% endif %}
+</div>

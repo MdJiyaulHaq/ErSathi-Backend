@@ -34,6 +34,15 @@ class User(UuidPrimaryKeyModel, AbstractUser):
         verbose_name_plural = _("users")
         ordering = ["-date_joined"]
 
+    @property
+    def avatar_url(self) -> str:
+        """Photo URL for admin/toolbar avatars (django-unfold reads
+        `user.avatar_url`). Lives on the student profile, not User."""
+        profile = getattr(self, "student_profile", None)
+        if profile and profile.avatar:
+            return profile.avatar.url
+        return ""
+
     def __str__(self):
         return f"{self.get_full_name()} ({self.email})"
 

@@ -27,6 +27,9 @@ SECRET_KEY = os.environ.get("SECRET_KEY")
 DEBUG = os.environ.get("DEBUG", "False").lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
+# Public site URL — drives the admin "Visit site" link and CORS.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:3000")
+
 if not DEBUG and not SECRET_KEY:
     raise RuntimeError(
         "SECRET_KEY is not set. Refusing to start with DEBUG=False — "
@@ -303,7 +306,7 @@ SPECTACULAR_SETTINGS = {
 CORS_ALLOWED_ORIGINS = [
     "http://localhost:3000",
     "http://127.0.0.1:3000",
-    os.environ.get("FRONTEND_URL", "http://localhost:3000"),
+    FRONTEND_URL,
 ]
 
 # ============================================================================
@@ -472,6 +475,8 @@ UNFOLD = {
     "SITE_TITLE": "Er Sathi",
     "SITE_HEADER": "Er Sathi Admin",
     "SITE_SUBHEADER": "Content & review console",
+    # "Visit site" links — env-driven, never hardcoded.
+    "SITE_URL": FRONTEND_URL,
     # Dashboard metrics: pending reviews, open flags, question counts.
     "DASHBOARD_CALLBACK": "core.admin_dashboard.dashboard_callback",
     # Sidebar grouped by domain — reviewers think "question bank",
