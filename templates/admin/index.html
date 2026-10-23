@@ -3,8 +3,14 @@
 {% load i18n %}
 
 {% block content %}
+{% comment %}
+  Home = dashboard only: metrics + monitoring log. All models live in
+  the domain-grouped sidebar, so the stock app list is intentionally
+  not rendered here.
+{% endcomment %}
+
 {% if dashboard_metrics %}
-<div class="grid grid-cols-2 gap-4 mb-8 lg:grid-cols-4">
+<div class="grid grid-cols-2 gap-4 mb-8 {% if dashboard_privileged %}lg:grid-cols-4{% else %}lg:grid-cols-3{% endif %}">
   {% for metric in dashboard_metrics %}
   <a href="{{ metric.link }}"
      class="flex items-center gap-3 rounded-lg border border-base-200 bg-white p-4 shadow-sm transition-colors hover:border-primary-300 dark:border-base-800 dark:bg-base-900">
@@ -23,5 +29,43 @@
   {% endfor %}
 </div>
 {% endif %}
-{{ block.super }}
+
+<div class="rounded-lg border border-base-200 bg-white shadow-sm dark:border-base-800 dark:bg-base-900">
+  <div class="flex items-center gap-2 border-b border-base-200 px-5 py-3.5 dark:border-base-800">
+    <span class="material-symbols-outlined text-lg text-base-400 dark:text-base-500">history</span>
+    <h2 class="text-sm font-semibold text-base-900 dark:text-base-100">
+      {% if dashboard_privileged %}{% trans "Recent activity" %}{% else %}{% trans "My recent activity" %}{% endif %}
+    </h2>
+  </div>
+
+  {% if recent_log_entries %}
+  <ul class="divide-y divide-base-200 dark:divide-base-800">
+    {% for entry in recent_log_entries %}
+    <li class="flex items-center gap-4 px-5 py-3">
+      <span class="material-symbols-outlined text-lg
+        {% if entry.is_addition %}text-green-600 dark:text-green-500
+        {% elif entry.is_deletion %}text-red-600 dark:text-red-500
+        {% else %}text-base-400 dark:text-base-500{% endif %}">
+        {% if entry.is_addition %}add_circle{% elif entry.is_deletion %}delete{% else %}edit{% endif %}
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-sm font-medium text-base-900 dark:text-base-100">
+          {% if dashboard_privileged %}{{ entry.user }} · {% endif %}{{ entry.object_repr }}
+        </p>
+        <p class="truncate text-xs text-base-500 dark:text-base-400">
+          {{ entry.content_type.name|capfirst }}{% if entry.change_message %} — {{ entry.change_message|truncatewords:8 }}{% endif %}
+        </p>
+      </div>
+      <time class="shrink-0 text-xs tabular-nums text-base-400 dark:text-base-500">
+        {{ entry.action_time|date:"M d, H:i" }}
+      </time>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="px-5 py-8 text-center text-sm text-base-400 dark:text-base-500">
+    {% trans "No activity yet." %}
+  </p>
+  {% endif %}
+</div>
 {% endblock %}
