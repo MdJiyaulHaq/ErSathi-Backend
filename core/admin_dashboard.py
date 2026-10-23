@@ -109,7 +109,7 @@ def _staff_sections(user):
     from questions.models import Question, QuestionReview, QuestionStem
     from study_materials.models import StudyMaterial
 
-    User = get_user_model()
+    user_model = get_user_model()
     week = timezone.now() - timedelta(days=7)
 
     def link(perm, name, params=""):
@@ -178,12 +178,13 @@ def _staff_sections(user):
             "title": "People",
             "icon": "groups",
             "metrics": [
-                _metric("Students", User.objects.filter(is_staff=False).count(),
+                _metric("Students",
+                        user_model.objects.filter(is_staff=False).count(),
                         "school",
                         link("core.view_user", "admin:core_user_changelist")),
                 _metric(
                     "New signups (7d)",
-                    User.objects.filter(date_joined__gte=week).count(),
+                    user_model.objects.filter(date_joined__gte=week).count(),
                     "person_add",
                     link("core.view_user", "admin:core_user_changelist"),
                 ),
@@ -195,7 +196,8 @@ def _staff_sections(user):
                     qlink,
                 ),
                 _metric("Staff accounts",
-                        User.objects.filter(is_staff=True).count(), "badge",
+                        user_model.objects.filter(is_staff=True).count(),
+                        "badge",
                         link("core.view_user", "admin:core_user_changelist")),
             ],
         },
@@ -250,4 +252,3 @@ def dashboard_callback(request, context):
     ]
     context["dashboard_privileged"] = privileged
     return context
-
