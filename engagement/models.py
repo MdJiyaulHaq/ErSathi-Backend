@@ -10,6 +10,7 @@ from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils import timezone
 from django.utils.text import slugify
 
 from core.mixins import UuidPrimaryKeyModel
@@ -182,6 +183,36 @@ class FlaggedItem(UuidPrimaryKeyModel):
             models.Index(fields=["content_type", "object_id"]),
             models.Index(fields=["status", "created_at"]),
         ]
+
+    def _transition(self, status, by):
+        """Shared stamping for all triage moves — status, resolver,
+        timestamp. Caller guards the source state."""
+        self.status = status
+        self.resolved_by = by
+        self.resolved_at = timezone.now()
+        self.save(
+            update_fields=[
+                "status",
+                "resolved_by",
+                "resolved_at",
+                "updated_at",
+            ]
+        )
+
+    def mark_reviewed(self, by):
+        if self.status != self.Status.OPEN:
+            raise ValidationError("Only open flags can be marked reviewed.")
+        self._transition(self.Status.REVIEWED, by)
+
+    def resolve(self, by):
+        if self.status not in (self.Status.OPEN, self.Status.REVIEWED):
+            raise ValidationError("This flag is already decided.")
+        self._transition(self.Status.RESOLVED, by)
+
+    def dismiss(self, by):
+        if self.status not in (self.Status.OPEN, self.Status.REVIEWED):
+            raise ValidationError("This flag is already decided.")
+        self._transition(self.Status.DISMISSED, by)
 
     def __str__(self):
         return f"{self.user} flagged {self.content_type.model}#{self.object_id}"
