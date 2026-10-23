@@ -11,6 +11,7 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
     file_name = serializers.SerializerMethodField()
     extension = serializers.SerializerMethodField()
     chapter_title = serializers.SerializerMethodField()
+    subject_title = serializers.SerializerMethodField()
     program_title = serializers.SerializerMethodField()
 
     class Meta:
@@ -22,6 +23,8 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             "material_type",
             "chapter",
             "chapter_title",
+            "subject",
+            "subject_title",
             "program",
             "program_title",
             "file",
@@ -35,6 +38,7 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             "title": {"required": True},
             "material_type": {"required": True},
             "chapter": {"required": False, "allow_null": True},
+            "subject": {"required": False, "allow_null": True},
             "program": {"required": False, "allow_null": True},
             "file": {"required": False, "allow_null": True},
             "is_active": {"required": False},
@@ -52,33 +56,49 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
     def get_chapter_title(self, obj):
         return obj.chapter.title if obj.chapter_id else None
 
+    def get_subject_title(self, obj):
+        # Resolved label — chapter materials show their parent subject.
+        if obj.subject_id:
+            return obj.subject.name
+        if obj.chapter_id:
+            return obj.chapter.subject.name
+        return None
+
     def get_program_title(self, obj):
         return obj.program.name if obj.program_id else None
 
     def validate(self, attrs):
-        # Mirror the model invariants so API writes get the same errors
-        # the admin's full_clean would produce.
-        file_val = attrs.get("file") or (
-            self.instance.file if self.instance else None
+        # Mirror the model's scope rules so API writes get the same
+        # errors the admin's full_clean would produce.
+        inst = self.instance
+        chapter = attrs.get("chapter", getattr(inst, "chapter", None))
+        subject = attrs.get("subject", getattr(inst, "subject", None))
+        program = attrs.get("program", getattr(inst, "program", None))
+        mtype = attrs.get(
+            "material_type", getattr(inst, "material_type", None)
         )
+        file_val = attrs.get("file") or (inst.file if inst else None)
         url_val = (
-            attrs.get(
-                "external_url", getattr(self.instance, "external_url", "")
-            )
+            attrs.get("external_url", getattr(inst, "external_url", ""))
             or ""
         )
-        chapter = attrs.get(
-            "chapter", getattr(self.instance, "chapter", None)
-        )
-        program = attrs.get(
-            "program", getattr(self.instance, "program", None)
-        )
-        if (chapter is None) == (program is None):
-            raise serializers.ValidationError(
-                {"chapter": "Attach exactly one of chapter or program."}
+
+        errors = {}
+        if sum(x is not None for x in (chapter, subject, program)) != 1:
+            errors["chapter"] = (
+                "Attach exactly one scope: chapter, subject, or program."
+            )
+        if mtype == StudyMaterial.MaterialType.SYLLABUS:
+            if program is None:
+                errors["program"] = (
+                    "Syllabus materials must attach to a program."
+                )
+        elif program is not None:
+            errors["program"] = (
+                "Only syllabus materials attach to a program."
             )
         if not file_val and not url_val:
-            raise serializers.ValidationError(
-                {"file": "Provide a file or an external URL."}
-            )
+            errors["file"] = "Provide a file or an external URL."
+        if errors:
+            raise serializers.ValidationError(errors)
         return attrs

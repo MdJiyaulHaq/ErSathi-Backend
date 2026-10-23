@@ -6,17 +6,18 @@ from rest_framework.pagination import PageNumberPagination
 from core.permissions import IsAcademicStaffOrReadOnly
 from study_materials.models import StudyMaterial
 
+from .filters import StudyMaterialFilter
 from .serializers import StudyMaterialSerializer
 
 
 class StudyMaterialViewSet(viewsets.ModelViewSet):
     queryset = StudyMaterial.objects.select_related(
-        "chapter", "program", "created_by"
+        "chapter", "chapter__subject", "subject", "program", "created_by"
     )
     serializer_class = StudyMaterialSerializer
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["material_type", "chapter", "program", "is_active"]
+    filterset_class = StudyMaterialFilter
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "updated_at"]
     pagination_class = PageNumberPagination

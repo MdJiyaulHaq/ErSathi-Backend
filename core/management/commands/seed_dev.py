@@ -917,6 +917,19 @@ class Command(BaseCommand):
                     "created_by": md,
                 },
             )
+        # Subject-wide material — not tied to a single chapter.
+        if chapters:
+            subj = chapters[0].subject
+            StudyMaterial.objects.get_or_create(
+                title=f"{subj.name} — Formula Sheet",
+                defaults={
+                    "description": "All key formulas in one reference sheet.",
+                    "material_type": "NOTE",
+                    "subject": subj,
+                    "file": "study_materials/formula-sheet.pdf",
+                    "created_by": md,
+                },
+            )
         for ch in chapters[10:14]:
             StudyMaterial.objects.get_or_create(
                 title=f"{ch.title} — Explained (Video)",

@@ -21,10 +21,20 @@ class StudyMaterial(models.Model):
         choices=MaterialType.choices,
         default=MaterialType.NOTE,
     )
-    # Chapter-scoped (notes, practice sets) OR program-scoped (stream
-    # syllabus) — exactly one should be set.
+    # Scope — exactly one is set. Syllabi are program documents; every
+    # other type is curriculum content attached to a chapter (or to a
+    # subject when it isn't chapter-specific, e.g. formula sheets).
+    # Subject-scoped materials share across all programs that
+    # cross-list the subject (Subject.programs is M2M).
     chapter = models.ForeignKey(
         Chapter,
+        on_delete=models.CASCADE,
+        related_name="materials",
+        null=True,
+        blank=True,
+    )
+    subject = models.ForeignKey(
+        "taxonomy.Subject",
         on_delete=models.CASCADE,
         related_name="materials",
         null=True,
@@ -82,8 +92,23 @@ class StudyMaterial(models.Model):
 
     def clean(self):
         errors = {}
-        if (self.chapter is None) == (self.program is None):
-            errors["chapter"] = "Attach exactly one of chapter or program."
+        scope_count = sum(
+            x is not None
+            for x in (self.chapter_id, self.subject_id, self.program_id)
+        )
+        if scope_count != 1:
+            errors["chapter"] = (
+                "Attach exactly one scope: chapter, subject, or program."
+            )
+        if self.material_type == self.MaterialType.SYLLABUS:
+            if self.program_id is None:
+                errors["program"] = (
+                    "Syllabus materials must attach to a program."
+                )
+        elif self.program_id is not None:
+            errors["program"] = (
+                "Only syllabus materials attach to a program."
+            )
         if not self.file and not self.external_url:
             errors["file"] = "Provide a file or an external URL."
         if errors:
