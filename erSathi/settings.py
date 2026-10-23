@@ -204,9 +204,7 @@ MEDIA_STORAGE = os.environ.get("MEDIA_STORAGE", "filesystem")
 
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-    "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-    },
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
 
 if MEDIA_STORAGE == "s3":
@@ -483,22 +481,71 @@ UNFOLD = {
     # not Django app names.
     "SIDEBAR": {
         "show_search": True,
-        "show_all_applications": True,
+        "show_all_applications": False,
         "navigation": [
             {
                 "title": "Content bank",
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Questions", "icon": "quiz", "link": reverse_lazy("admin:questions_question_changelist")},
-                    {"title": "Question stems", "icon": "article", "link": reverse_lazy("admin:questions_questionstem_changelist")},
-                    {"title": "Question reviews", "icon": "fact_check", "link": reverse_lazy("admin:questions_questionreview_changelist")},
-                    {"title": "Study materials", "icon": "library_books", "link": reverse_lazy("admin:study_materials_studymaterial_changelist")},
-                    {"title": "Fields", "icon": "school", "link": reverse_lazy("admin:taxonomy_field_changelist")},
-                    {"title": "Programs", "icon": "grid_view", "link": reverse_lazy("admin:taxonomy_program_changelist")},
-                    {"title": "Subjects", "icon": "subject", "link": reverse_lazy("admin:taxonomy_subject_changelist")},
-                    {"title": "Chapters", "icon": "menu_book", "link": reverse_lazy("admin:taxonomy_chapter_changelist")},
-                    {"title": "Topics", "icon": "topic", "link": reverse_lazy("admin:taxonomy_topic_changelist")},
+                    {
+                        "title": "Questions",
+                        "icon": "quiz",
+                        "link": reverse_lazy("admin:questions_question_changelist"),
+                        "permission": "core.permissions.nav_view_questions",
+                    },
+                    {
+                        "title": "Question stems",
+                        "icon": "article",
+                        "link": reverse_lazy("admin:questions_questionstem_changelist"),
+                        "permission": "core.permissions.nav_view_questionstems",
+                    },
+                    {
+                        "title": "Question reviews",
+                        "icon": "fact_check",
+                        "link": reverse_lazy(
+                            "admin:questions_questionreview_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_questionreviews",
+                    },
+                    {
+                        "title": "Study materials",
+                        "icon": "library_books",
+                        "link": reverse_lazy(
+                            "admin:study_materials_studymaterial_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_studymaterials",
+                    },
+                    {
+                        "title": "Fields",
+                        "icon": "school",
+                        "link": reverse_lazy("admin:taxonomy_field_changelist"),
+                        "permission": "core.permissions.nav_view_fields",
+                    },
+                    {
+                        "title": "Programs",
+                        "icon": "grid_view",
+                        "link": reverse_lazy("admin:taxonomy_program_changelist"),
+                        "permission": "core.permissions.nav_view_programs",
+                    },
+                    {
+                        "title": "Subjects",
+                        "icon": "subject",
+                        "link": reverse_lazy("admin:taxonomy_subject_changelist"),
+                        "permission": "core.permissions.nav_view_subjects",
+                    },
+                    {
+                        "title": "Chapters",
+                        "icon": "menu_book",
+                        "link": reverse_lazy("admin:taxonomy_chapter_changelist"),
+                        "permission": "core.permissions.nav_view_chapters",
+                    },
+                    {
+                        "title": "Topics",
+                        "icon": "topic",
+                        "link": reverse_lazy("admin:taxonomy_topic_changelist"),
+                        "permission": "core.permissions.nav_view_topics",
+                    },
                 ],
             },
             {
@@ -506,9 +553,28 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Exams", "icon": "assignment", "link": reverse_lazy("admin:assessments_exam_changelist")},
-                    {"title": "Exam sections", "icon": "view_list", "link": reverse_lazy("admin:assessments_examsection_changelist")},
-                    {"title": "Exam attempts", "icon": "rate_review", "link": reverse_lazy("admin:assessments_examattempt_changelist")},
+                    {
+                        "title": "Exams",
+                        "icon": "assignment",
+                        "link": reverse_lazy("admin:assessments_exam_changelist"),
+                        "permission": "core.permissions.nav_view_exams",
+                    },
+                    {
+                        "title": "Exam sections",
+                        "icon": "view_list",
+                        "link": reverse_lazy(
+                            "admin:assessments_examsection_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_examsections",
+                    },
+                    {
+                        "title": "Exam attempts",
+                        "icon": "rate_review",
+                        "link": reverse_lazy(
+                            "admin:assessments_examattempt_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_examattempts",
+                    },
                 ],
             },
             {
@@ -516,12 +582,46 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Chapter progress", "icon": "trending_up", "link": reverse_lazy("admin:progress_chapterprogress_changelist")},
-                    {"title": "Question attempts", "icon": "checklist", "link": reverse_lazy("admin:progress_questionattempt_changelist")},
-                    {"title": "Skill mastery", "icon": "psychology", "link": reverse_lazy("admin:progress_skillmastery_changelist")},
-                    {"title": "Review cards", "icon": "style", "link": reverse_lazy("admin:progress_reviewcard_changelist")},
-                    {"title": "Review logs", "icon": "history", "link": reverse_lazy("admin:progress_reviewlog_changelist")},
-                    {"title": "Study goals", "icon": "track_changes", "link": reverse_lazy("admin:progress_studygoal_changelist")},
+                    {
+                        "title": "Chapter progress",
+                        "icon": "trending_up",
+                        "link": reverse_lazy(
+                            "admin:progress_chapterprogress_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_chapterprogress",
+                    },
+                    {
+                        "title": "Question attempts",
+                        "icon": "checklist",
+                        "link": reverse_lazy(
+                            "admin:progress_questionattempt_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_questionattempts",
+                    },
+                    {
+                        "title": "Skill mastery",
+                        "icon": "psychology",
+                        "link": reverse_lazy("admin:progress_skillmastery_changelist"),
+                        "permission": "core.permissions.nav_view_skillmastery",
+                    },
+                    {
+                        "title": "Review cards",
+                        "icon": "style",
+                        "link": reverse_lazy("admin:progress_reviewcard_changelist"),
+                        "permission": "core.permissions.nav_view_reviewcards",
+                    },
+                    {
+                        "title": "Review logs",
+                        "icon": "history",
+                        "link": reverse_lazy("admin:progress_reviewlog_changelist"),
+                        "permission": "core.permissions.nav_view_reviewlogs",
+                    },
+                    {
+                        "title": "Study goals",
+                        "icon": "track_changes",
+                        "link": reverse_lazy("admin:progress_studygoal_changelist"),
+                        "permission": "core.permissions.nav_view_studygoals",
+                    },
                 ],
             },
             {
@@ -529,11 +629,38 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Badges", "icon": "military_tech", "link": reverse_lazy("admin:gamification_badge_changelist")},
-                    {"title": "User badges", "icon": "workspace_premium", "link": reverse_lazy("admin:gamification_userbadge_changelist")},
-                    {"title": "Points", "icon": "bolt", "link": reverse_lazy("admin:gamification_point_changelist")},
-                    {"title": "Leaderboard", "icon": "leaderboard", "link": reverse_lazy("admin:gamification_leaderboard_changelist")},
-                    {"title": "Streaks", "icon": "local_fire_department", "link": reverse_lazy("admin:gamification_streak_changelist")},
+                    {
+                        "title": "Badges",
+                        "icon": "military_tech",
+                        "link": reverse_lazy("admin:gamification_badge_changelist"),
+                        "permission": "core.permissions.nav_view_badges",
+                    },
+                    {
+                        "title": "User badges",
+                        "icon": "workspace_premium",
+                        "link": reverse_lazy("admin:gamification_userbadge_changelist"),
+                        "permission": "core.permissions.nav_view_userbadges",
+                    },
+                    {
+                        "title": "Points",
+                        "icon": "bolt",
+                        "link": reverse_lazy("admin:gamification_point_changelist"),
+                        "permission": "core.permissions.nav_view_points",
+                    },
+                    {
+                        "title": "Leaderboard",
+                        "icon": "leaderboard",
+                        "link": reverse_lazy(
+                            "admin:gamification_leaderboard_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_leaderboards",
+                    },
+                    {
+                        "title": "Streaks",
+                        "icon": "local_fire_department",
+                        "link": reverse_lazy("admin:gamification_streak_changelist"),
+                        "permission": "core.permissions.nav_view_streaks",
+                    },
                 ],
             },
             {
@@ -541,13 +668,50 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Tags", "icon": "sell", "link": reverse_lazy("admin:engagement_tag_changelist")},
-                    {"title": "Tagged items", "icon": "label", "link": reverse_lazy("admin:engagement_taggeditem_changelist")},
-                    {"title": "Likes", "icon": "favorite", "link": reverse_lazy("admin:engagement_likeditem_changelist")},
-                    {"title": "Flagged items", "icon": "flag", "link": reverse_lazy("admin:engagement_flaggeditem_changelist")},
-                    {"title": "Bookmarks", "icon": "bookmark", "link": reverse_lazy("admin:engagement_bookmarkeditem_changelist")},
-                    {"title": "Comments", "icon": "comment", "link": reverse_lazy("admin:engagement_comment_changelist")},
-                    {"title": "Notes", "icon": "sticky_note_2", "link": reverse_lazy("admin:engagement_usernote_changelist")},
+                    {
+                        "title": "Tags",
+                        "icon": "sell",
+                        "link": reverse_lazy("admin:engagement_tag_changelist"),
+                        "permission": "core.permissions.nav_view_tags",
+                    },
+                    {
+                        "title": "Tagged items",
+                        "icon": "label",
+                        "link": reverse_lazy("admin:engagement_taggeditem_changelist"),
+                        "permission": "core.permissions.nav_view_taggeditems",
+                    },
+                    {
+                        "title": "Likes",
+                        "icon": "favorite",
+                        "link": reverse_lazy("admin:engagement_likeditem_changelist"),
+                        "permission": "core.permissions.nav_view_likeditems",
+                    },
+                    {
+                        "title": "Flagged items",
+                        "icon": "flag",
+                        "link": reverse_lazy("admin:engagement_flaggeditem_changelist"),
+                        "permission": "core.permissions.nav_view_flaggeditems",
+                    },
+                    {
+                        "title": "Bookmarks",
+                        "icon": "bookmark",
+                        "link": reverse_lazy(
+                            "admin:engagement_bookmarkeditem_changelist"
+                        ),
+                        "permission": "core.permissions.nav_view_bookmarkeditems",
+                    },
+                    {
+                        "title": "Comments",
+                        "icon": "comment",
+                        "link": reverse_lazy("admin:engagement_comment_changelist"),
+                        "permission": "core.permissions.nav_view_comments",
+                    },
+                    {
+                        "title": "Notes",
+                        "icon": "sticky_note_2",
+                        "link": reverse_lazy("admin:engagement_usernote_changelist"),
+                        "permission": "core.permissions.nav_view_usernotes",
+                    },
                 ],
             },
             {
@@ -555,11 +719,36 @@ UNFOLD = {
                 "separator": True,
                 "collapsible": True,
                 "items": [
-                    {"title": "Users", "icon": "groups", "link": reverse_lazy("admin:core_user_changelist")},
-                    {"title": "Student profiles", "icon": "id_card", "link": reverse_lazy("admin:core_studentprofile_changelist")},
-                    {"title": "Notifications", "icon": "notifications", "link": reverse_lazy("admin:core_notification_changelist")},
-                    {"title": "Role applications", "icon": "how_to_reg", "link": reverse_lazy("admin:core_roleapplication_changelist")},
-                    {"title": "Groups", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist")},
+                    {
+                        "title": "Users",
+                        "icon": "groups",
+                        "link": reverse_lazy("admin:core_user_changelist"),
+                        "permission": "core.permissions.nav_view_users",
+                    },
+                    {
+                        "title": "Student profiles",
+                        "icon": "id_card",
+                        "link": reverse_lazy("admin:core_studentprofile_changelist"),
+                        "permission": "core.permissions.nav_view_studentprofiles",
+                    },
+                    {
+                        "title": "Notifications",
+                        "icon": "notifications",
+                        "link": reverse_lazy("admin:core_notification_changelist"),
+                        "permission": "core.permissions.nav_view_notifications",
+                    },
+                    {
+                        "title": "Role applications",
+                        "icon": "how_to_reg",
+                        "link": reverse_lazy("admin:core_roleapplication_changelist"),
+                        "permission": "core.permissions.nav_view_roleapplications",
+                    },
+                    {
+                        "title": "Groups",
+                        "icon": "admin_panel_settings",
+                        "link": reverse_lazy("admin:auth_group_changelist"),
+                        "permission": "core.permissions.nav_view_groups",
+                    },
                 ],
             },
         ],

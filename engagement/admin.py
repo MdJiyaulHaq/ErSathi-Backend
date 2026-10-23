@@ -5,7 +5,13 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import action
 
-from core.admin_helpers import action_chip, back_to_referer, modal_attrs, toggle_field
+from core.admin_helpers import (
+    action_chip,
+    back_to_referer,
+    modal_attrs,
+    require_admin,
+    toggle_field,
+)
 
 from .models import (
     BookmarkedItem,
@@ -74,6 +80,10 @@ class FlaggedItemAdmin(ModelAdmin):
         return back_to_referer(request, "admin:engagement_flaggeditem_changelist")
 
     def _transition(self, request, object_id, method, done_msg):
+        # Admin-only — matches the view boundary: CMs can't even list
+        # flags, so they must not mutate them via direct URLs.
+        if not require_admin(self, request):
+            return self._back(request)
         obj = self.get_object(request, object_id)
         try:
             getattr(obj, method)(by=request.user)
@@ -236,6 +246,7 @@ class CommentAdmin(ModelAdmin):
             True,
             "Comment hidden.",
             "admin:engagement_comment_changelist",
+            admin_only=True,
         )
 
     @action(
@@ -257,6 +268,7 @@ class CommentAdmin(ModelAdmin):
             False,
             "Comment restored.",
             "admin:engagement_comment_changelist",
+            admin_only=True,
         )
 
     @admin.display(description="Actions")

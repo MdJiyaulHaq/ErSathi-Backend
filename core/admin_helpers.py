@@ -14,6 +14,8 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html, mark_safe
 
+from core.permissions import is_admin, is_privileged
+
 # Shared chip geometry — inline styles because arbitrary Tailwind
 # values (min-w-[80px]) aren't in Unfold's compiled CSS.
 CHIP_STYLE = "min-width:80px;font-size:11px"
@@ -77,13 +79,59 @@ def back_to_referer(request, changelist_url_name, *args):
     return redirect(reverse(changelist_url_name, args=args))
 
 
-def toggle_field(admin_obj, request, object_id, field, value, msg, changelist_url_name):
+def require_privileged(admin_obj, request):
+    """Gate a detail action to privileged staff (CM/Admin).
+
+    Unfold dispatches object actions WITHOUT checking model
+    permissions — a staff user with no rights on the model can hit
+    the URL directly and mutate. Call this first in every handler;
+    it messages the user and returns False when blocked.
+    """
+    if is_privileged(request.user):
+        return True
+    messages.error(
+        request,
+        "You don't have permission to perform this action.",
+    )
+    return False
+
+
+def require_admin(admin_obj, request):
+    """Same gate, Administrators only — for moderation surfaces whose
+    changelist itself is off-limits to CMs (engagement data) and for
+    role decisions. Gates must match the view permission boundary."""
+    if is_admin(request.user):
+        return True
+    messages.error(
+        request,
+        "Only Administrators can perform this action.",
+    )
+    return False
+
+
+def toggle_field(
+    admin_obj,
+    request,
+    object_id,
+    field,
+    value,
+    msg,
+    changelist_url_name,
+    admin_only=False,
+):
     """Flip a boolean field, message the admin, and return.
 
     Shared hide/restore and activate/deactivate pattern — the calling
     admin supplies the field and target state. The model must have an
     ``updated_at`` field (standard project mixin).
+
+    ``admin_only=True`` gates on is_admin — use for surfaces where CMs
+    lack view permission anyway (engagement data). Defaults to
+    privileged (CM/Admin) for content surfaces.
     """
+    gate = require_admin if admin_only else require_privileged
+    if not gate(admin_obj, request):
+        return back_to_referer(request, changelist_url_name)
     obj = admin_obj.get_object(request, object_id)
     setattr(obj, field, value)
     obj.save(update_fields=[field, "updated_at"])

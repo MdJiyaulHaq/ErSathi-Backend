@@ -18,13 +18,70 @@ def is_privileged(user):
     log in — they must NOT inherit the broad read/write surfaces that
     historically keyed off is_staff.
     """
-    return user.is_superuser or user_in_groups(
-        user, ADMIN_GROUP, CONTENT_MANAGER_GROUP
-    )
+    return user.is_superuser or user_in_groups(user, ADMIN_GROUP, CONTENT_MANAGER_GROUP)
+
+
+def is_admin(user):
+    """Administrators only — for decisions that grant or strip roles
+    (role applications, group management). CMs must not reach these."""
+    return user.is_superuser or user_in_groups(user, ADMIN_GROUP)
 
 
 def is_contributor(user):
     return user_in_groups(user, CONTRIBUTOR_GROUP)
+
+
+def _nav_perm(perm):
+    """Factory for Unfold sidebar item permissions.
+
+    `SIDEBAR.navigation` items take a `"permission"` dotted path to a
+    `callable(request) -> bool`; import_string resolves module attrs,
+    so each checker below is a module-level callable created here.
+    """
+    return lambda request: request.user.has_perm(perm)
+
+
+_NAV_PERMS = {
+    "nav_view_questions": "questions.view_question",
+    "nav_view_questionstems": "questions.view_questionstem",
+    "nav_view_questionreviews": "questions.view_questionreview",
+    "nav_view_studymaterials": "study_materials.view_studymaterial",
+    "nav_view_fields": "taxonomy.view_field",
+    "nav_view_programs": "taxonomy.view_program",
+    "nav_view_subjects": "taxonomy.view_subject",
+    "nav_view_chapters": "taxonomy.view_chapter",
+    "nav_view_topics": "taxonomy.view_topic",
+    "nav_view_exams": "assessments.view_exam",
+    "nav_view_examsections": "assessments.view_examsection",
+    "nav_view_examattempts": "assessments.view_examattempt",
+    "nav_view_chapterprogress": "progress.view_chapterprogress",
+    "nav_view_questionattempts": "progress.view_questionattempt",
+    "nav_view_skillmastery": "progress.view_skillmastery",
+    "nav_view_reviewcards": "progress.view_reviewcard",
+    "nav_view_reviewlogs": "progress.view_reviewlog",
+    "nav_view_studygoals": "progress.view_studygoal",
+    "nav_view_badges": "gamification.view_badge",
+    "nav_view_userbadges": "gamification.view_userbadge",
+    "nav_view_points": "gamification.view_point",
+    "nav_view_leaderboards": "gamification.view_leaderboard",
+    "nav_view_streaks": "gamification.view_streak",
+    "nav_view_tags": "engagement.view_tag",
+    "nav_view_taggeditems": "engagement.view_taggeditem",
+    "nav_view_likeditems": "engagement.view_likeditem",
+    "nav_view_flaggeditems": "engagement.view_flaggeditem",
+    "nav_view_bookmarkeditems": "engagement.view_bookmarkeditem",
+    "nav_view_comments": "engagement.view_comment",
+    "nav_view_usernotes": "engagement.view_usernote",
+    "nav_view_users": "core.view_user",
+    "nav_view_studentprofiles": "core.view_studentprofile",
+    "nav_view_notifications": "core.view_notification",
+    "nav_view_roleapplications": "core.view_roleapplication",
+    "nav_view_groups": "auth.view_group",
+}
+
+for _name, _perm in _NAV_PERMS.items():
+    globals()[_name] = _nav_perm(_perm)
+del _name, _perm, _nav_perm
 
 
 def _owner_matches(obj, user):

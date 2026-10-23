@@ -9,7 +9,7 @@ from unfold.admin import ModelAdmin
 from unfold.decorators import action
 
 from core.admin_helpers import action_chip, back_to_referer, modal_attrs
-from core.permissions import is_privileged
+from core.permissions import is_admin
 
 from .models import Notification, RoleApplication, StudentProfile, User
 
@@ -57,7 +57,6 @@ class UserAdmin(BaseUserAdmin):
     search_fields = ("email", "username", "first_name", "last_name")
     list_editable = ("is_staff", "is_active")
     ordering = ("first_name", "last_name")
-    list_per_page = 10
     readonly_fields = ["is_active", "date_joined", "last_login"]
 
     add_fieldsets = (
@@ -112,7 +111,6 @@ class StudentProfileAdmin(admin.ModelAdmin):
     list_editable = ("phone", "program")
     list_select_related = ("user",)
     ordering = ("user__first_name", "user__last_name")
-    list_per_page = 10
     raw_id_fields = ("user",)
 
     fields = (
@@ -137,7 +135,6 @@ class NotificationAdmin(admin.ModelAdmin):
     list_filter = ("type", "is_read", "created_at", "user")
     search_fields = ("user__email", "user__username", "message")
     list_editable = ("is_read",)
-    list_per_page = 10
     readonly_fields = ("created_at", "read_at", "link")
     raw_id_fields = ("user",)  # Useful for selecting the user
 
@@ -248,7 +245,7 @@ class RoleApplicationAdmin(ModelAdmin):
         permissions=["change"],
     )
     def approve_applications(self, request, queryset):
-        if not is_privileged(request.user):
+        if not is_admin(request.user):
             self.message_user(
                 request,
                 "Only Administrators can decide role applications.",
@@ -274,7 +271,7 @@ class RoleApplicationAdmin(ModelAdmin):
         permissions=["change"],
     )
     def reject_applications(self, request, queryset):
-        if not is_privileged(request.user):
+        if not is_admin(request.user):
             self.message_user(
                 request,
                 "Only Administrators can decide role applications.",
@@ -322,7 +319,7 @@ class RoleApplicationAdmin(ModelAdmin):
     def _guard(self, request, obj):
         """Shared gate for both detail actions — privileged staff only,
         pending applications only. Returns True when the action may run."""
-        if not is_privileged(request.user):
+        if not is_admin(request.user):
             self.message_user(
                 request,
                 "Only Administrators can decide role applications.",
