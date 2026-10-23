@@ -1,7 +1,6 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 
 from core.permissions import IsAdminOrReadOnly, is_privileged
 from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
@@ -24,7 +23,6 @@ class BadgeViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "description"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -41,7 +39,6 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
     search_fields = ["user__username", "badge__name"]
     ordering_fields = ["awarded_at"]
     ordering = ["-awarded_at"]
-    pagination_class = PageNumberPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -65,7 +62,6 @@ class PointViewSet(viewsets.ModelViewSet):
     search_fields = ["user__username", "reason"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -89,7 +85,6 @@ class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ["user__username"]
     ordering_fields = ["total_points", "last_updated"]
     ordering = ["-total_points"]
-    pagination_class = PageNumberPagination
 
 
 class StreakViewSet(viewsets.ReadOnlyModelViewSet):

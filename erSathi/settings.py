@@ -246,7 +246,7 @@ REST_FRAMEWORK = {
         "anon": os.environ.get("DRF_ANON_RATE", "100/day"),
         "user": os.environ.get("DRF_USER_RATE", "1000/day"),
     },
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 10,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_FILTER_BACKENDS": [
