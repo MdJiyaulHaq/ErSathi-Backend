@@ -4,7 +4,7 @@ and assessments stay decoupled from gamification."""
 
 from django.contrib.contenttypes.models import ContentType
 
-from .models import Leaderboard, Point, Streak
+from .models import Badge, Leaderboard, Point, Streak, UserBadge
 
 
 def current_period_keys(when=None):
@@ -52,6 +52,62 @@ def award_points(
         )
         return point
     return Point.objects.create(user=user, value=value, reason=reason, type=type)
+
+
+# --- Question-contribution rewards -------------------------------------
+# Submit = effort acknowledged; publish = verified contribution.
+# Points are source-linked so they are one-time per object — a question
+# resubmitted after rejection does not award submit points twice.
+CONTRIBUTION_BADGE_NAME = "Contributor"
+SUBMIT_POINTS = 5
+PUBLISH_POINTS = 20
+
+
+def award_contribution_submit(question):
+    """Points for sending a draft into review.
+
+    Sourced to the Question — one-time per question regardless of how
+    many times it re-enters review after rejections.
+    """
+    if not question.created_by_id:
+        return None
+    return award_points(
+        user=question.created_by,
+        value=SUBMIT_POINTS,
+        reason="Question submitted for review",
+        type=Point.PointType.CONTRIBUTION,
+        source_obj=question,
+    )
+
+
+def award_contribution_publish(review):
+    """Points + Contributor badge when a question is approved.
+
+    Sourced to the QuestionReview row — every publish event awards
+    once (a question rejected, fixed, and re-published earns again).
+    """
+    question = review.question
+    author = question.created_by
+    if not author:
+        return None
+    point = award_points(
+        user=author,
+        value=PUBLISH_POINTS,
+        reason="Question approved and published",
+        type=Point.PointType.CONTRIBUTION,
+        source_obj=review,
+    )
+    # The Contributor badge marks their first verified contribution;
+    # unique_together makes repeat awards no-ops. The badge-earned
+    # notification fires from core.signals on UserBadge insert.
+    badge, _ = Badge.objects.get_or_create(
+        name=CONTRIBUTION_BADGE_NAME,
+        defaults={
+            "description": "Had a question published in the bank",
+        },
+    )
+    UserBadge.objects.get_or_create(user=author, badge=badge)
+    return point
 
 
 STREAK_MILESTONES = (7, 30, 100, 365)

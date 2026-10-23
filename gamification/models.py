@@ -60,6 +60,7 @@ class Point(models.Model):
         BADGE = "BADGE", _("Badge")
         BONUS = "BONUS", _("Bonus")
         SYSTEM = "SYSTEM", _("System Generated")
+        CONTRIBUTION = "CONTRIBUTION", _("Question Contribution")
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="points"

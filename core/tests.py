@@ -92,8 +92,11 @@ class TestNotifications:
             reviewer=reviewer1,
             decision=QuestionReview.Decision.APPROVED,
         )
-        n = Notification.objects.get(user=author)
-        assert n.type == Notification.NotificationType.REVIEW
+        # The approval may also award the Contributor badge (a second
+        # notification) — assert on the review one specifically.
+        n = Notification.objects.get(
+            user=author, type=Notification.NotificationType.REVIEW
+        )
         assert "approved" in n.message
 
     def test_reviewer_does_not_notify_themselves(

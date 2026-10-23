@@ -11,9 +11,15 @@ from django.dispatch import receiver
 
 from assessments.models import ExamAttempt
 from progress.models import QuestionAttempt
+from questions.models import Question, QuestionReview
 
 from .models import Leaderboard, Point
-from .services import current_period_keys, touch_streak
+from .services import (
+    award_contribution_publish,
+    award_contribution_submit,
+    current_period_keys,
+    touch_streak,
+)
 
 
 @receiver(post_save, sender=Point)
@@ -35,6 +41,22 @@ def update_leaderboard(sender, instance, created, **kwargs):
 def touch_streak_on_practice(sender, instance, created, **kwargs):
     if created:
         touch_streak(instance.user)
+
+
+@receiver(post_save, sender=Question)
+def reward_question_submit(sender, instance, **kwargs):
+    """draft -> in_review is the only path into that status, so seeing
+    IN_REVIEW on a save means the author just submitted."""
+    if instance.status == Question.Status.IN_REVIEW:
+        award_contribution_submit(instance)
+
+
+@receiver(post_save, sender=QuestionReview)
+def reward_question_publish(sender, instance, created, **kwargs):
+    """An approved review row means record_review just published the
+    question — reward the author."""
+    if created and instance.decision == QuestionReview.Decision.APPROVED:
+        award_contribution_publish(instance)
 
 
 @receiver(post_save, sender=ExamAttempt)

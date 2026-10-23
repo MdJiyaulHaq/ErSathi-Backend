@@ -353,6 +353,7 @@ QUESTION_BANK = [
 ]
 
 BADGES = [
+    ("Contributor", "Had a question published in the bank"),
     ("First Steps", "Answered your first question"),
     ("Week Warrior", "7-day practice streak"),
     ("Sharp Shooter", "90% accuracy over 50 questions"),
