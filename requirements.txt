@@ -25,6 +25,9 @@ pillow==11.1.0
 # Object Storage — only required when MEDIA_STORAGE=s3 is set
 django-storages[boto3]==1.14.6
 
+# Admin UI
+django-unfold==0.81.0
+
 # Production Server
 gunicorn==23.0.0
 

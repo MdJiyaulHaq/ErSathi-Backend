@@ -15,6 +15,8 @@ import os
 from datetime import timedelta
 from pathlib import Path
 
+from django.urls import reverse_lazy
+
 # ============================================================================
 # BASE CONFIGURATION
 # ============================================================================
@@ -37,6 +39,11 @@ if not DEBUG and not SECRET_KEY:
 # ============================================================================
 
 DJANGO_APPS = [
+    # Unfold must precede django.contrib.admin — it overrides admin templates.
+    "unfold",
+    "unfold.contrib.filters",
+    "unfold.contrib.forms",
+    "unfold.contrib.inlines",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -450,5 +457,120 @@ LOGGING = {
     "root": {
         "handlers": ["console"],
         "level": "INFO",
+    },
+}
+
+
+# ============================================================================
+# UNFOLD — ADMIN THEME
+# ============================================================================
+# Colors mirror the frontend accent (#0a84ff light / #409cff dark) so the
+# admin reads as the same product. Sidebar navigation groups are configured
+# here too — grouped by domain, not by app name.
+
+UNFOLD = {
+    "SITE_TITLE": "Er Sathi",
+    "SITE_HEADER": "Er Sathi Admin",
+    "SITE_SUBHEADER": "Content & review console",
+    # Dashboard metrics: pending reviews, open flags, question counts.
+    "DASHBOARD_CALLBACK": "core.admin_dashboard.dashboard_callback",
+    # Sidebar grouped by domain — reviewers think "question bank",
+    # not Django app names.
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": True,
+        "navigation": [
+            {
+                "title": "Content bank",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Questions", "icon": "quiz", "link": reverse_lazy("admin:questions_question_changelist")},
+                    {"title": "Question stems", "icon": "article", "link": reverse_lazy("admin:questions_questionstem_changelist")},
+                    {"title": "Question reviews", "icon": "fact_check", "link": reverse_lazy("admin:questions_questionreview_changelist")},
+                    {"title": "Study materials", "icon": "library_books", "link": reverse_lazy("admin:study_materials_studymaterial_changelist")},
+                    {"title": "Fields", "icon": "school", "link": reverse_lazy("admin:taxonomy_field_changelist")},
+                    {"title": "Programs", "icon": "grid_view", "link": reverse_lazy("admin:taxonomy_program_changelist")},
+                    {"title": "Subjects", "icon": "subject", "link": reverse_lazy("admin:taxonomy_subject_changelist")},
+                    {"title": "Chapters", "icon": "menu_book", "link": reverse_lazy("admin:taxonomy_chapter_changelist")},
+                    {"title": "Topics", "icon": "topic", "link": reverse_lazy("admin:taxonomy_topic_changelist")},
+                ],
+            },
+            {
+                "title": "Exams",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Exams", "icon": "assignment", "link": reverse_lazy("admin:assessments_exam_changelist")},
+                    {"title": "Exam sections", "icon": "view_list", "link": reverse_lazy("admin:assessments_examsection_changelist")},
+                    {"title": "Exam attempts", "icon": "rate_review", "link": reverse_lazy("admin:assessments_examattempt_changelist")},
+                ],
+            },
+            {
+                "title": "Progress",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Chapter progress", "icon": "trending_up", "link": reverse_lazy("admin:progress_chapterprogress_changelist")},
+                    {"title": "Question attempts", "icon": "checklist", "link": reverse_lazy("admin:progress_questionattempt_changelist")},
+                    {"title": "Skill mastery", "icon": "psychology", "link": reverse_lazy("admin:progress_skillmastery_changelist")},
+                    {"title": "Review cards", "icon": "style", "link": reverse_lazy("admin:progress_reviewcard_changelist")},
+                    {"title": "Review logs", "icon": "history", "link": reverse_lazy("admin:progress_reviewlog_changelist")},
+                    {"title": "Study goals", "icon": "track_changes", "link": reverse_lazy("admin:progress_studygoal_changelist")},
+                ],
+            },
+            {
+                "title": "Gamification",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Badges", "icon": "military_tech", "link": reverse_lazy("admin:gamification_badge_changelist")},
+                    {"title": "User badges", "icon": "workspace_premium", "link": reverse_lazy("admin:gamification_userbadge_changelist")},
+                    {"title": "Points", "icon": "bolt", "link": reverse_lazy("admin:gamification_point_changelist")},
+                    {"title": "Leaderboard", "icon": "leaderboard", "link": reverse_lazy("admin:gamification_leaderboard_changelist")},
+                    {"title": "Streaks", "icon": "local_fire_department", "link": reverse_lazy("admin:gamification_streak_changelist")},
+                ],
+            },
+            {
+                "title": "Engagement",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Tags", "icon": "sell", "link": reverse_lazy("admin:engagement_tag_changelist")},
+                    {"title": "Tagged items", "icon": "label", "link": reverse_lazy("admin:engagement_taggeditem_changelist")},
+                    {"title": "Likes", "icon": "favorite", "link": reverse_lazy("admin:engagement_likeditem_changelist")},
+                    {"title": "Flagged items", "icon": "flag", "link": reverse_lazy("admin:engagement_flaggeditem_changelist")},
+                    {"title": "Bookmarks", "icon": "bookmark", "link": reverse_lazy("admin:engagement_bookmarkeditem_changelist")},
+                    {"title": "Comments", "icon": "comment", "link": reverse_lazy("admin:engagement_comment_changelist")},
+                    {"title": "Notes", "icon": "sticky_note_2", "link": reverse_lazy("admin:engagement_usernote_changelist")},
+                ],
+            },
+            {
+                "title": "Accounts",
+                "separator": True,
+                "collapsible": True,
+                "items": [
+                    {"title": "Users", "icon": "groups", "link": reverse_lazy("admin:core_user_changelist")},
+                    {"title": "Student profiles", "icon": "id_card", "link": reverse_lazy("admin:core_studentprofile_changelist")},
+                    {"title": "Notifications", "icon": "notifications", "link": reverse_lazy("admin:core_notification_changelist")},
+                    {"title": "Groups", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist")},
+                ],
+            },
+        ],
+    },
+    "COLORS": {
+        "primary": {
+            "50": "239 246 255",
+            "100": "219 234 254",
+            "200": "191 219 254",
+            "300": "147 197 253",
+            "400": "96 165 250",
+            "500": "10 132 255",
+            "600": "0 113 227",
+            "700": "0 94 195",
+            "800": "30 64 175",
+            "900": "30 58 138",
+            "950": "23 37 84",
+        },
     },
 }
