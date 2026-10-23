@@ -66,7 +66,7 @@ class TestFrozenPaper:
         assert attempt.deadline is not None
 
     def test_drafts_never_drawn(self, user, exam, published_questions, draft_question):
-        """The 2-gate workflow is enforced HERE: only published questions
+        """The review gate is enforced HERE: only published questions
         can ever land on a paper."""
         attempt = exam.start_attempt(user)
         drawn_ids = set(attempt.paper.values_list("question_id", flat=True))
@@ -74,7 +74,7 @@ class TestFrozenPaper:
         assert drawn_ids <= {q.id for q in published_questions}
 
     def test_paper_immutable_after_bank_grows(
-        self, user, exam, author, reviewer1, reviewer2, draft_question
+        self, user, exam, author, reviewer1, draft_question
     ):
         attempt = exam.start_attempt(user)
         count_before = attempt.paper.count()
@@ -85,10 +85,7 @@ class TestFrozenPaper:
         AnswerOption.objects.create(question=q_new, text="yes", is_correct=True)
         q_new.submit_for_review()
         q_new.record_review(
-            reviewer=reviewer1, step=1, decision="approved"
-        )
-        q_new.record_review(
-            reviewer=reviewer2, step=2, decision="approved"
+            reviewer=reviewer1, decision="approved"
         )
 
         assert attempt.paper.count() == count_before

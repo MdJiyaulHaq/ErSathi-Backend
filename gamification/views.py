@@ -3,7 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
-from core.permissions import IsAdminOrReadOnly
+from core.permissions import IsAdminOrReadOnly, is_privileged
 from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
 
 from .serializers import (
@@ -46,7 +46,7 @@ class UserBadgeViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return UserBadge.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -70,7 +70,7 @@ class PointViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Point.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -107,6 +107,6 @@ class StreakViewSet(viewsets.ReadOnlyModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Streak.objects.none()
         qs = super().get_queryset()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return qs
         return qs.filter(user=self.request.user)

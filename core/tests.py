@@ -90,7 +90,6 @@ class TestNotifications:
         draft_question.submit_for_review()
         draft_question.record_review(
             reviewer=reviewer1,
-            step=1,
             decision=QuestionReview.Decision.APPROVED,
         )
         n = Notification.objects.get(user=author)

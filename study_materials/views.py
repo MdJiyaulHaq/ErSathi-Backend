@@ -3,7 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
-from core.permissions import IsAcademicStaffOrReadOnly
+from core.permissions import IsContentManagerOrReadOnly
 from study_materials.models import StudyMaterial
 
 from .filters import StudyMaterialFilter
@@ -15,7 +15,7 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         "chapter", "chapter__subject", "subject", "program", "created_by"
     )
     serializer_class = StudyMaterialSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = StudyMaterialFilter
     search_fields = ["title", "description"]

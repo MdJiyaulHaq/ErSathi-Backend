@@ -1,9 +1,9 @@
-"""Question bank with typed questions, vignette stems, and a two-gate
+"""Question bank with typed questions, vignette stems, and a single-gate
 review workflow.
 
-Only questions that pass BOTH verification gates (content review, then
-editorial review) reach `status=published` — every consumer that draws
-questions for practice or exams filters on published.
+Only questions approved by a Content Manager reach `status=published` —
+every consumer that draws questions for practice or exams filters on
+published.
 
 Questions are immutable once answered: edits create a new row linked via
 `supersedes`, so past attempts always match what the student actually saw.
@@ -64,12 +64,11 @@ class Question(models.Model):
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
-        IN_REVIEW_1 = "in_review_1", _("Content review")
-        IN_REVIEW_2 = "in_review_2", _("Editorial review")
+        IN_REVIEW = "in_review", _("In review")
         PUBLISHED = "published", _("Published")
         RETIRED = "retired", _("Retired")
 
-    REVIEW_STEPS = 2
+    REVIEW_STEPS = 1
 
     question_type = models.CharField(
         _("question type"),
@@ -163,25 +162,25 @@ class Question(models.Model):
         return f"[{self.get_question_type_display()}] {snippet}"
 
     # ------------------------------------------------------------------
-    # Two-gate review workflow.  These methods are the ONLY sanctioned way
-    # to transition status — every caller (API, admin) goes through them
-    # so the review log stays complete.
+    # Single-gate review workflow.  These methods are the ONLY sanctioned
+    # way to transition status — every caller (API, admin) goes through
+    # them so the review log stays complete.
     # ------------------------------------------------------------------
 
     def submit_for_review(self):
-        """Draft -> content review (gate 1)."""
+        """Draft -> in review."""
         if self.status != self.Status.DRAFT:
             raise ValidationError(
                 {"status": _("Only draft questions can be submitted for review.")}
             )
-        self.status = self.Status.IN_REVIEW_1
+        self.status = self.Status.IN_REVIEW
         self.save(update_fields=["status", "updated_at"])
 
-    def record_review(self, *, reviewer, step, decision, comment=""):
-        """Record one gate decision and transition status.
+    def record_review(self, *, reviewer, decision, comment=""):
+        """Record the Content Manager's decision and transition status.
 
-        Guards: sequential steps, reviewer != author, gate-2 reviewer !=
-        gate-1 reviewer, rejections require a comment.
+        Single gate: approve publishes, reject returns to draft.
+        Guards: reviewer != author, rejections require a comment.
         """
         if reviewer == self.created_by:
             raise ValidationError(
@@ -191,43 +190,23 @@ class Question(models.Model):
             raise ValidationError(
                 {"comment": _("A comment is required when rejecting.")}
             )
-
-        if step == 1:
-            if self.status != self.Status.IN_REVIEW_1:
-                raise ValidationError(
-                    {"step": _("Gate 1 review requires the question to be "
-                               "in content review.")}
-                )
-        elif step == self.REVIEW_STEPS:
-            if self.status != self.Status.IN_REVIEW_2:
-                raise ValidationError(
-                    {"step": _("Gate 2 review requires the question to have "
-                               "passed content review first.")}
-                )
-            step1 = self.reviews.filter(step=1).order_by("-created_at").first()
-            if step1 and step1.reviewer == reviewer:
-                raise ValidationError(
-                    {"reviewer": _("Each gate needs a different reviewer "
-                                   "(separation of duties).")}
-                )
-        else:
-            raise ValidationError({"step": _("Invalid review step.")})
+        if self.status != self.Status.IN_REVIEW:
+            raise ValidationError(
+                {"status": _("Only questions in review can be decided.")}
+            )
 
         review = QuestionReview.objects.create(
             question=self,
-            step=step,
+            step=1,
             reviewer=reviewer,
             decision=decision,
             comment=comment,
         )
 
         if decision == QuestionReview.Decision.APPROVED:
-            if step == 1:
-                self.status = self.Status.IN_REVIEW_2
-            else:
-                self.status = self.Status.PUBLISHED
+            self.status = self.Status.PUBLISHED
         else:
-            # Rejected at any gate: back to the author with the comment.
+            # Rejected: back to the author with the comment.
             self.status = self.Status.DRAFT
         self.save(update_fields=["status", "updated_at"])
         return review
@@ -261,7 +240,7 @@ class AnswerOption(models.Model):
 
 
 class QuestionReview(models.Model):
-    """Append-only audit log for the two-gate verification workflow."""
+    """Append-only audit log for the single-gate review workflow."""
 
     class Decision(models.TextChoices):
         APPROVED = "approved", _("Approved")
@@ -272,7 +251,7 @@ class QuestionReview(models.Model):
     )
     step = models.PositiveSmallIntegerField(
         _("gate"),
-        choices=[(1, _("Gate 1: content review")), (2, _("Gate 2: editorial review"))],
+        choices=[(1, _("Content review"))],
     )
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,

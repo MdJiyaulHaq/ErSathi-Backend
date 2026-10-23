@@ -507,10 +507,29 @@ class Command(BaseCommand):
             },
         )
         contrib.set_password(STUDENT_PASSWORD)
+        # is_staff is required for admin login — object-level scoping in
+        # QuestionAdmin still restricts them to their own drafts.
+        contrib.is_staff = True
         contrib.save()
         Group.objects.get_or_create(name="Contributor")[0].user_set.add(
             contrib
         )
+
+        # A Content Manager who runs the review.
+        manager, _ = User.objects.get_or_create(
+            username="content_manager",
+            defaults={
+                "email": "cm@ersathi.dev",
+                "first_name": "Sita",
+                "last_name": "Adhikari",
+            },
+        )
+        manager.set_password(STUDENT_PASSWORD)
+        manager.is_staff = True
+        manager.save()
+        Group.objects.get_or_create(name="Content Managers")[
+            0
+        ].user_set.add(manager)
 
         self.stdout.write(f"users: {len(users)}")
 

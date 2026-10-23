@@ -1,4 +1,4 @@
-"""Tests for the typed question bank and two-gate review workflow."""
+"""Tests for the typed question bank and single-gate review workflow."""
 
 from unittest.mock import Mock
 
@@ -95,39 +95,30 @@ class TestQuestionCreateSerializer:
 
 
 class TestReviewWorkflow:
-    """Two-gate verification: only doubly-approved questions publish."""
+    """Single-gate verification: a Content Manager decision publishes
+    or returns to draft."""
 
-    def test_full_path_publishes(self, draft_question, reviewer1, reviewer2):
+    def test_full_path_publishes(self, draft_question, reviewer1):
         draft_question.submit_for_review()
-        assert draft_question.status == Question.Status.IN_REVIEW_1
+        assert draft_question.status == Question.Status.IN_REVIEW
 
         draft_question.record_review(
             reviewer=reviewer1,
-            step=1,
-            decision=QuestionReview.Decision.APPROVED,
-        )
-        assert draft_question.status == Question.Status.IN_REVIEW_2
-
-        draft_question.record_review(
-            reviewer=reviewer2,
-            step=2,
             decision=QuestionReview.Decision.APPROVED,
         )
         assert draft_question.status == Question.Status.PUBLISHED
-        assert draft_question.reviews.count() == 2
+        assert draft_question.reviews.count() == 1
 
     def test_only_drafts_can_submit(self, draft_question, reviewer1):
         draft_question.submit_for_review()
         with pytest.raises(ValidationError):
             draft_question.submit_for_review()  # already in review
 
-    def test_gate_order_enforced(self, draft_question, reviewer1, reviewer2):
-        draft_question.submit_for_review()
+    def test_only_in_review_can_be_decided(self, draft_question, reviewer1):
         with pytest.raises(ValidationError):
-            # gate 2 decision while still in gate 1
+            # still a draft — nothing to review
             draft_question.record_review(
-                reviewer=reviewer2,
-                step=2,
+                reviewer=reviewer1,
                 decision=QuestionReview.Decision.APPROVED,
             )
 
@@ -136,23 +127,19 @@ class TestReviewWorkflow:
         with pytest.raises(ValidationError):
             draft_question.record_review(
                 reviewer=author,
-                step=1,
                 decision=QuestionReview.Decision.APPROVED,
             )
 
-    def test_same_reviewer_cannot_pass_both_gates(
-        self, draft_question, reviewer1
-    ):
+    def test_cannot_review_after_decision(self, draft_question, reviewer1):
         draft_question.submit_for_review()
         draft_question.record_review(
             reviewer=reviewer1,
-            step=1,
             decision=QuestionReview.Decision.APPROVED,
         )
         with pytest.raises(ValidationError):
+            # published — no further decisions
             draft_question.record_review(
                 reviewer=reviewer1,
-                step=2,
                 decision=QuestionReview.Decision.APPROVED,
             )
 
@@ -161,7 +148,6 @@ class TestReviewWorkflow:
         with pytest.raises(ValidationError):
             draft_question.record_review(
                 reviewer=reviewer1,
-                step=1,
                 decision=QuestionReview.Decision.REJECTED,
                 comment="",
             )
@@ -170,7 +156,6 @@ class TestReviewWorkflow:
         draft_question.submit_for_review()
         draft_question.record_review(
             reviewer=reviewer1,
-            step=1,
             decision=QuestionReview.Decision.REJECTED,
             comment="Answer key is wrong.",
         )

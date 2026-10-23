@@ -9,8 +9,9 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from core.permissions import (
-    IsAcademicStaffOrContributor,
-    IsAcademicStaffOrReadOnly,
+    IsContentManagerOrContributor,
+    IsContentManagerOrReadOnly,
+    is_privileged,
 )
 
 from .models import AnswerOption, Question, QuestionStem
@@ -25,7 +26,7 @@ from .serializers import (
 
 class QuestionViewSet(viewsets.ModelViewSet):
     """Question bank.  Students see only published questions; staff see
-    everything and drive the two-gate review workflow via actions."""
+    everything and drive the review workflow via actions."""
 
     queryset = Question.objects.select_related(
         "chapter", "chapter__subject", "topic", "stem", "created_by"
@@ -33,7 +34,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
     permission_classes = [
         permissions.IsAuthenticated,
-        IsAcademicStaffOrContributor,
+        IsContentManagerOrContributor,
     ]
     filterset_fields = [
         "chapter",
@@ -55,7 +56,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
         qs = super().get_queryset()
         if getattr(self, "swagger_fake_view", False):
             return Question.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return qs
         # Students: published questions + their own drafts (authors-to-be).
         from django.db.models import Q
@@ -129,7 +130,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
-        """Draft -> content review (gate 1)."""
+        """Draft -> in review."""
         question = self.get_object()
         try:
             question.submit_for_review()
@@ -152,7 +153,6 @@ class QuestionViewSet(viewsets.ModelViewSet):
         try:
             review = question.record_review(
                 reviewer=request.user,
-                step=serializer.validated_data["step"],
                 decision=serializer.validated_data["decision"],
                 comment=serializer.validated_data.get("comment", ""),
             )
@@ -166,7 +166,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
 class QuestionStemViewSet(viewsets.ModelViewSet):
     queryset = QuestionStem.objects.select_related("created_by")
     serializer_class = QuestionStemSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     search_fields = ["title", "content"]
     ordering_fields = ["created_at", "updated_at"]
@@ -177,7 +177,7 @@ class QuestionStemViewSet(viewsets.ModelViewSet):
 class AnswerOptionViewSet(viewsets.ModelViewSet):
     queryset = AnswerOption.objects.select_related("question")
     serializer_class = AnswerOptionSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, OrderingFilter, SearchFilter]
     filterset_fields = ["question", "is_correct", "shuffle"]
     ordering_fields = ["id", "position"]

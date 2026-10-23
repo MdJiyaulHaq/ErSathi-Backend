@@ -6,7 +6,11 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from core.permissions import IsAcademicStaffOrReadOnly, IsOwnerOrStaff
+from core.permissions import (
+    IsContentManagerOrReadOnly,
+    IsOwnerOrStaff,
+    is_privileged,
+)
 from questions.models import AnswerOption
 
 from .models import Exam, ExamAttempt, ExamSection
@@ -26,7 +30,7 @@ class ExamViewSet(viewsets.ModelViewSet):
         )
     )
     serializer_class = ExamSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [SearchFilter, OrderingFilter, DjangoFilterBackend]
     filterset_fields = ["exam_type", "program", "pass_score"]
     search_fields = ["title", "description"]
@@ -38,7 +42,7 @@ class ExamViewSet(viewsets.ModelViewSet):
         serializer.save(created_by=self.request.user)
 
     # Starting an exam is a student action — the viewset's
-    # IsAcademicStaffOrReadOnly would 403 any POST, so the action
+    # IsContentManagerOrReadOnly would 403 any POST, so the action
     # carries its own permission override.
     @action(
         detail=True,
@@ -71,7 +75,7 @@ class ExamSectionViewSet(viewsets.ModelViewSet):
         "items__question", "pools__chapters", "pools__topics"
     )
     serializer_class = ExamSectionSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     filterset_fields = ["kind"]
     ordering_fields = ["position"]
@@ -106,7 +110,7 @@ class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
         exam_pk = self.kwargs.get("exam_pk")
         if exam_pk is not None:
             qs = qs.filter(exam_id=exam_pk)
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return qs
         return qs.filter(user=self.request.user)
 

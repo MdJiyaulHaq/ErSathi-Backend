@@ -17,12 +17,21 @@ def user(db):
 
 @pytest.fixture
 def staff_user(db):
-    return User.objects.create_user(
+    """Privileged staff: is_staff AND Content Managers membership.
+
+    Raw is_staff alone no longer grants API privilege — Contributors
+    carry it for admin login only.
+    """
+    from django.contrib.auth.models import Group
+
+    staff = User.objects.create_user(
         username="staff1",
         email="staff1@example.com",
         password="pass12345",
         is_staff=True,
     )
+    Group.objects.get_or_create(name="Content Managers")[0].user_set.add(staff)
+    return staff
 
 
 @pytest.fixture
@@ -120,35 +129,26 @@ def draft_question(chapter, author):
 
 
 @pytest.fixture
-def published_question(draft_question, reviewer1, reviewer2):
-    """A question that has cleared both verification gates."""
+def published_question(draft_question, reviewer1):
+    """A question approved by a Content Manager."""
     draft_question.submit_for_review()
     draft_question.record_review(
         reviewer=reviewer1,
-        step=1,
-        decision=QuestionReview.Decision.APPROVED,
-    )
-    draft_question.record_review(
-        reviewer=reviewer2,
-        step=2,
         decision=QuestionReview.Decision.APPROVED,
     )
     return draft_question
 
 
-def _publish(question, reviewer1, reviewer2):
+def _publish(question, reviewer1):
     question.submit_for_review()
     question.record_review(
-        reviewer=reviewer1, step=1, decision=QuestionReview.Decision.APPROVED
-    )
-    question.record_review(
-        reviewer=reviewer2, step=2, decision=QuestionReview.Decision.APPROVED
+        reviewer=reviewer1, decision=QuestionReview.Decision.APPROVED
     )
     return question
 
 
 @pytest.fixture
-def published_questions(chapter, author, reviewer1, reviewer2):
+def published_questions(chapter, author, reviewer1):
     """Three published questions in one chapter — enough for pool draws."""
     questions = []
     for i, text in enumerate(
@@ -159,7 +159,7 @@ def published_questions(chapter, author, reviewer1, reviewer2):
         )
         AnswerOption.objects.create(question=q, text="correct", is_correct=True)
         AnswerOption.objects.create(question=q, text="wrong")
-        questions.append(_publish(q, reviewer1, reviewer2))
+        questions.append(_publish(q, reviewer1))
     return questions
 
 

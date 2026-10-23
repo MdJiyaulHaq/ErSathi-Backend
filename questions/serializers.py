@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from core.permissions import is_privileged
 from questions.models import AnswerOption, Question, QuestionReview, QuestionStem
 
 MIN_OPTIONS = 2
@@ -71,16 +72,13 @@ class QuestionSerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        # Answers are server-side: only staff and Academic Staff
-        # reviewers may see which option is correct.
+        # Answers are server-side: only Content Managers/Admins
+        # may see which option is correct.
         request = self.context.get("request")
         user = getattr(request, "user", None)
         is_reviewer = bool(
             user
-            and (
-                user.is_staff
-                or user.groups.filter(name="Academic Staff").exists()
-            )
+            and is_privileged(user)
         )
         if not is_reviewer:
             for option in data.get("options", []):
@@ -95,6 +93,7 @@ class QuestionCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Question
         fields = [
+            "id",
             "question_type",
             "stem",
             "chapter",
@@ -103,9 +102,11 @@ class QuestionCreateSerializer(serializers.ModelSerializer):
             "explanation",
             "marks",
             "difficulty",
+            "status",
             "answer_options",
             "options",
         ]
+        read_only_fields = ["id", "status"]
 
     def validate(self, data):
         question_type = data.get(
@@ -166,4 +167,4 @@ class QuestionReviewSerializer(serializers.ModelSerializer):
             "comment",
             "created_at",
         ]
-        read_only_fields = ["question", "reviewer", "created_at"]
+        read_only_fields = ["question", "step", "reviewer", "created_at"]

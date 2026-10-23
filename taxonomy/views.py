@@ -3,7 +3,7 @@ from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 
-from core.permissions import IsAcademicStaffOrReadOnly
+from core.permissions import IsContentManagerOrReadOnly
 
 from .models import Chapter, Field, Program, Subject, Topic
 from .serializers import (
@@ -18,7 +18,7 @@ from .serializers import (
 class FieldViewSet(viewsets.ModelViewSet):
     queryset = Field.objects.all()
     serializer_class = FieldSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     search_fields = ["name", "description"]
     ordering_fields = ["name", "created_at"]
@@ -29,7 +29,7 @@ class FieldViewSet(viewsets.ModelViewSet):
 class ProgramViewSet(viewsets.ModelViewSet):
     queryset = Program.objects.select_related("field")
     serializer_class = ProgramSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["field", "is_active"]
     search_fields = ["name", "code", "description"]
@@ -41,7 +41,7 @@ class ProgramViewSet(viewsets.ModelViewSet):
 class SubjectViewSet(viewsets.ModelViewSet):
     queryset = Subject.objects.prefetch_related("programs", "prerequisites")
     serializer_class = SubjectSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["programs", "is_core"]
     search_fields = ["name", "description", "code"]
@@ -53,7 +53,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
 class ChapterViewSet(viewsets.ModelViewSet):
     queryset = Chapter.objects.select_related("subject").prefetch_related("topics")
     serializer_class = ChapterSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["subject", "chapter_number"]
     search_fields = ["title", "content", "learning_objectives"]
@@ -78,7 +78,7 @@ class ChapterViewSet(viewsets.ModelViewSet):
 class TopicViewSet(viewsets.ModelViewSet):
     queryset = Topic.objects.select_related("chapter", "chapter__subject")
     serializer_class = TopicSerializer
-    permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
+    permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_fields = ["chapter", "order"]
     search_fields = ["name", "description"]

@@ -7,7 +7,11 @@ from rest_framework.pagination import PageNumberPagination
 
 from rest_framework.response import Response
 
-from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff
+from core.permissions import (
+    IsOwnerOrStaff,
+    IsOwnerReadOnlyOrStaff,
+    is_privileged,
+)
 from progress.models import (
     ChapterProgress,
     PracticeSession,
@@ -44,7 +48,7 @@ class QuestionAttemptViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return QuestionAttempt.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -117,7 +121,7 @@ class ChapterProgressViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return ChapterProgress.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -136,7 +140,7 @@ class SkillMasteryViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return SkillMastery.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -156,7 +160,7 @@ class ReviewCardViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return ReviewCard.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -182,7 +186,7 @@ class StudyGoalViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return StudyGoal.objects.none()
         qs = StudyGoal.objects.select_related("user")
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return qs
         return qs.filter(user=self.request.user)
 

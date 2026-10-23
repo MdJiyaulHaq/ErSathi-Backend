@@ -11,7 +11,7 @@ from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
 from core.models import Notification, StudentProfile
 from core.serializers import NotificationSerializer, StudentProfileSerializer
 
-from .permissions import IsOwnerOrStaff
+from .permissions import IsOwnerOrStaff, is_privileged
 
 
 # Create your views here.
@@ -43,7 +43,7 @@ class StudentProfileViewSet(ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return StudentProfile.objects.none()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
@@ -109,7 +109,7 @@ class NotificationViewSet(ReadOnlyModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return Notification.objects.none()
         qs = Notification.objects.all()
-        if self.request.user.is_staff:
+        if is_privileged(self.request.user):
             return qs
         return qs.filter(user=self.request.user)
 
