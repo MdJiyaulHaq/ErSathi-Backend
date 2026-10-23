@@ -34,6 +34,9 @@ class StudyMaterialAdmin(ModelAdmin):
     ordering = ("-created_at",)
     actions_detail = ["activate_detail", "deactivate_detail"]
 
+    class Media:
+        js = ("admin/js/action-modal.js",)
+
     def _toggle(self, request, object_id, active, msg):
         obj = self.get_object(request, object_id)
         obj.is_active = active
@@ -59,10 +62,16 @@ class StudyMaterialAdmin(ModelAdmin):
         label = "Deactivate" if obj.is_active else "Activate"
         name = "deactivate_detail" if obj.is_active else "activate_detail"
         return format_html(
-            '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
-            "font-semibold border border-base-300 text-base-600 "
-            'hover:bg-base-100">{}</a>',
+            '<a href="{}" data-modal data-title="{} material" '
+            'data-confirm="{}" data-message="This changes whether '
+            'students can see this material." '
+            'class="inline-flex justify-center items-center '
+            "px-2 py-1 rounded font-semibold border "
+            'border-base-300 text-base-600 hover:bg-base-100" '
+            'style="min-width:80px;font-size:11px">{}</a>',
             reverse(f"admin:study_materials_studymaterial_{name}", args=[obj.pk]),
+            label,
+            label,
             label,
         )
 

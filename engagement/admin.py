@@ -65,6 +65,9 @@ class FlaggedItemAdmin(ModelAdmin):
         "dismiss_detail",
     ]
 
+    class Media:
+        js = ("admin/js/action-modal.js",)
+
     def _back(self, request):
         referer = request.META.get("HTTP_REFERER", "")
         if "/admin/" in referer:
@@ -95,8 +98,9 @@ class FlaggedItemAdmin(ModelAdmin):
         return self._transition(request, object_id, "dismiss", "Flag dismissed.")
 
     _CHIP = (
-        '<a href="{url}" class="inline-block px-2 py-1 rounded text-[11px] '
-        'font-semibold {style} mr-1">{label}</a>'
+        '<a href="{url}" {attrs} class="inline-flex justify-center '
+        'items-center px-2 py-1 rounded font-semibold {style} mr-1" '
+        'style="min-width:80px;font-size:11px">{label}</a>'
     )
 
     @admin.display(description="Actions")
@@ -111,6 +115,9 @@ class FlaggedItemAdmin(ModelAdmin):
                     "mark_reviewed_detail",
                     "Review",
                     "border border-base-300 text-base-600 hover:bg-base-100",
+                    'data-modal data-title="Mark reviewed" '
+                    'data-confirm="Review" '
+                    'data-message="Move this flag to reviewed?"',
                 )
             )
         if obj.status in (
@@ -122,11 +129,17 @@ class FlaggedItemAdmin(ModelAdmin):
                     "resolve_detail",
                     "Resolve",
                     "bg-primary-600 text-white hover:bg-primary-700",
+                    'data-modal data-title="Resolve flag" '
+                    'data-confirm="Resolve" '
+                    'data-message="Mark this flag resolved?"',
                 ),
                 (
                     "dismiss_detail",
                     "Dismiss",
                     "border border-red-500 text-red-600 hover:bg-red-50",
+                    'data-modal data-title="Dismiss flag" '
+                    'data-confirm="Dismiss" '
+                    'data-message="Dismiss this flag as not actionable?"',
                 ),
             ]
         if not chips:
@@ -137,8 +150,9 @@ class FlaggedItemAdmin(ModelAdmin):
                     url=reverse(base + name, args=[obj.pk]),
                     style=style,
                     label=label,
+                    attrs=attrs,
                 )
-                for name, label, style in chips
+                for name, label, style, attrs in chips
             )
         )
 
@@ -183,6 +197,9 @@ class CommentAdmin(ModelAdmin):
     ordering = ("-created_at",)
     actions_detail = ["hide_detail", "restore_detail"]
 
+    class Media:
+        js = ("admin/js/action-modal.js",)
+
     def _toggle(self, request, object_id, deleted, msg):
         obj = self.get_object(request, object_id)
         obj.is_deleted = deleted
@@ -206,10 +223,16 @@ class CommentAdmin(ModelAdmin):
         label = "Restore" if obj.is_deleted else "Hide"
         name = "restore_detail" if obj.is_deleted else "hide_detail"
         return format_html(
-            '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
-            "font-semibold border border-base-300 text-base-600 "
-            'hover:bg-base-100">{}</a>',
+            '<a href="{}" data-modal data-title="{} comment" '
+            'data-confirm="{}" data-message="This changes comment '
+            'visibility for everyone." '
+            'class="inline-flex justify-center items-center '
+            "px-2 py-1 rounded font-semibold border "
+            'border-base-300 text-base-600 hover:bg-base-100" '
+            'style="min-width:80px;font-size:11px">{}</a>',
             reverse(f"admin:engagement_comment_{name}", args=[obj.pk]),
+            label,
+            label,
             label,
         )
 

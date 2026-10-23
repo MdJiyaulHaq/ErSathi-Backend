@@ -189,7 +189,11 @@ class RoleApplicationAdmin(ModelAdmin):
     actions_detail = ["approve_detail", "reject_detail"]
 
     class Media:
-        js = ("admin/js/reject-modal.js",)
+        js = ("admin/js/action-modal.js",)
+
+    _CHIP_BASE = (
+        "inline-flex justify-center items-center " "px-2 py-1 rounded font-semibold "
+    )
 
     @admin.display(description="Actions")
     def row_actions(self, obj):
@@ -197,17 +201,22 @@ class RoleApplicationAdmin(ModelAdmin):
         Reject chips; decided rows show nothing."""
         if obj.status != RoleApplication.Status.PENDING:
             return "—"
+        chip = self._CHIP_BASE
         return format_html(
-            '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
-            "font-semibold bg-primary-600 text-white hover:bg-primary-700 "
-            'mr-1">Approve</a>'
-            '<a href="{}" data-reject data-field="decision_note" '
+            '<a href="{}" data-modal data-title="Approve application" '
+            'data-confirm="Approve" '
+            'data-message="Grant this role? The applicant is notified." '
+            'class="{}" '
+            'style="min-width:80px;font-size:11px">Approve</a>'
+            '<a href="{}" data-modal data-field="decision_note" '
             'data-title="Reject application" data-confirm="Reject" '
-            'class="inline-block px-2 py-1 rounded text-[11px] '
-            "font-semibold border border-red-500 text-red-600 "
-            'hover:bg-red-50">Reject</a>',
+            'data-message="The applicant sees your reason." '
+            'class="{}" '
+            'style="min-width:80px;font-size:11px">Reject</a>',
             reverse("admin:core_roleapplication_approve_detail", args=[obj.pk]),
+            chip + "bg-primary-600 text-white hover:bg-primary-700 mr-1",
             reverse("admin:core_roleapplication_reject_detail", args=[obj.pk]),
+            chip + "border border-red-500 text-red-600 hover:bg-red-50",
         )
 
     def save_model(self, request, obj, form, change):

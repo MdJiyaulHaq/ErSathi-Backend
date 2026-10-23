@@ -100,34 +100,49 @@ class QuestionAdmin(ModelAdmin):
     ]
 
     class Media:
-        js = ("admin/js/reject-modal.js",)
+        js = ("admin/js/action-modal.js",)
+
+    # Equal-size chips — every action gets a confirm dialog via
+    # data-modal (reject adds data-field so the dialog collects a reason).
+    _CHIP_BASE = (
+        "inline-flex justify-center items-center " "px-2 py-1 rounded font-semibold "
+    )
 
     @admin.display(description="Actions")
     def row_actions(self, obj):
         """State-aware inline actions — only valid transitions render.
-        Reject carries the modal's data-* hooks (document-level JS)."""
+        Every chip opens the confirm dialog via data-modal."""
+        chip = self._CHIP_BASE
         if obj.status == Question.Status.DRAFT:
             return format_html(
-                '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
-                "font-semibold border border-primary-500 text-primary-600 "
-                'hover:bg-primary-50">Submit</a>',
+                '<a href="{}" data-modal data-title="Submit for review" '
+                'data-confirm="Submit" '
+                'data-message="Send this question for review?" '
+                'class="{}" '
+                'style="min-width:80px;font-size:11px">Submit</a>',
                 reverse(
                     "admin:questions_question_submit_for_review_detail",
                     args=[obj.pk],
                 ),
+                chip + "border border-primary-500 text-primary-600 "
+                "hover:bg-primary-50",
             )
         if obj.status == Question.Status.IN_REVIEW:
             return format_html(
-                '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
-                "font-semibold bg-primary-600 text-white hover:bg-primary-700 "
-                'mr-1">Approve</a>'
-                '<a href="{}" data-reject data-field="reject_comment" '
+                '<a href="{}" data-modal data-title="Approve question" '
+                'data-confirm="Approve" '
+                'data-message="Publish this question?" '
+                'class="{}" '
+                'style="min-width:80px;font-size:11px">Approve</a>'
+                '<a href="{}" data-modal data-field="reject_comment" '
                 'data-title="Reject question" data-confirm="Reject" '
-                'class="inline-block px-2 py-1 rounded text-[11px] '
-                "font-semibold border border-red-500 text-red-600 "
-                'hover:bg-red-50">Reject</a>',
+                'data-message="The author sees your reason." '
+                'class="{}" '
+                'style="min-width:80px;font-size:11px">Reject</a>',
                 reverse("admin:questions_question_approve_detail", args=[obj.pk]),
+                chip + "bg-primary-600 text-white hover:bg-primary-700 mr-1",
                 reverse("admin:questions_question_reject_detail", args=[obj.pk]),
+                chip + "border border-red-500 text-red-600 hover:bg-red-50",
             )
         return "—"
 
