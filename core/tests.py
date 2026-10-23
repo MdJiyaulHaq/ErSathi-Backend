@@ -3,9 +3,18 @@
 from unittest.mock import Mock
 
 import pytest
+from django.core.exceptions import ValidationError
 
-from core.models import Notification
-from core.permissions import IsOwnerReadOnlyOrStaff
+from core.contribution_limits import (
+    contribution_cap,
+    contributions_today,
+    enforce_contribution_cap,
+    enforce_review_cap,
+    is_verified_contributor,
+    review_cap,
+)
+from core.models import Notification, RoleApplication
+from core.permissions import CONTRIBUTOR_GROUP, IsOwnerReadOnlyOrStaff, user_in_groups
 from core.serializers import StudentProfileSerializer
 from core.services import notify
 from gamification.models import Badge, UserBadge
@@ -84,9 +93,7 @@ class TestNotifications:
         assert n.type == Notification.NotificationType.BADGE
         assert "First Steps" in n.message
 
-    def test_review_decision_notifies_author(
-        self, draft_question, reviewer1, author
-    ):
+    def test_review_decision_notifies_author(self, draft_question, reviewer1, author):
         draft_question.submit_for_review()
         draft_question.record_review(
             reviewer=reviewer1,
@@ -99,9 +106,7 @@ class TestNotifications:
         )
         assert "approved" in n.message
 
-    def test_reviewer_does_not_notify_themselves(
-        self, draft_question, reviewer1
-    ):
+    def test_reviewer_does_not_notify_themselves(self, draft_question, reviewer1):
         # record_review() blocks author==reviewer upstream; create the
         # row directly to exercise the signal's defensive guard.
         draft_question.created_by = reviewer1
@@ -141,9 +146,7 @@ class TestNotifications:
         response = api.post("/api/v1/notifications/mark_all_read/")
         assert response.status_code == 200
         assert response.data["marked_read"] == 1
-        assert (
-            Notification.objects.filter(user=user, is_read=False).count() == 0
-        )
+        assert Notification.objects.filter(user=user, is_read=False).count() == 0
 
     def test_users_cannot_create_notifications(self, api, user):
         api.force_authenticate(user)
@@ -157,8 +160,9 @@ class TestPurgeNotifications:
     ones are always kept."""
 
     def _old_read(self, user, days=100):
-        from django.utils import timezone
         from datetime import timedelta
+
+        from django.utils import timezone
 
         n = notify(user, message="old read")
         Notification.objects.filter(pk=n.pk).update(
@@ -174,9 +178,7 @@ class TestPurgeNotifications:
         recent_read = notify(user, message="recent")
         Notification.objects.filter(pk=recent_read.pk).update(is_read=True)
         unread = notify(user, message="unread")
-        Notification.objects.filter(pk=unread.pk).update(
-            created_at=old.created_at
-        )
+        Notification.objects.filter(pk=unread.pk).update(created_at=old.created_at)
 
         call_command("purge_notifications")
         remaining = set(
@@ -193,3 +195,117 @@ class TestPurgeNotifications:
         call_command("purge_notifications", "--dry-run")
         assert Notification.objects.filter(user=user).count() == 1
         assert "Would delete 1" in capsys.readouterr().out
+
+
+class TestRoleApplication:
+    """Student → instant Contributor → verified → Content Manager.
+
+    Instant grant at apply time; staff approve/reject through decide()
+    with notifications and group side effects.
+    """
+
+    @pytest.fixture
+    def pending_app(self, user):
+        return RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+
+    def test_contributor_apply_grants_instant_access(self, user):
+        app = RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        assert app.status == RoleApplication.Status.PENDING
+        user.refresh_from_db()
+        assert user_in_groups(user, CONTRIBUTOR_GROUP)
+        assert user.is_staff is True
+
+    def test_duplicate_pending_apply_blocked(self, pending_app, user):
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+
+    def test_already_contributor_blocked(self, pending_app, staff_user):
+        pending_app.decide(staff_user, approve=True)
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(
+                pending_app.user, RoleApplication.TargetRole.CONTRIBUTOR
+            )
+
+    def test_privileged_user_cannot_apply(self, staff_user):
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(staff_user, RoleApplication.TargetRole.CONTRIBUTOR)
+
+    def test_cm_requires_verified_contributor(self, pending_app, user):
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
+
+    def test_cm_request_allowed_after_verification(self, pending_app, user, staff_user):
+        pending_app.decide(staff_user, approve=True)
+        cm = RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
+        assert cm.status == RoleApplication.Status.PENDING
+
+    def test_approve_contributor_marks_verified(self, pending_app, user, staff_user):
+        pending_app.decide(staff_user, approve=True)
+        assert is_verified_contributor(user)
+        assert contribution_cap(user) == 20
+        assert Notification.objects.filter(
+            user=user, message__icontains="contributor"
+        ).exists()
+
+    def test_approve_cm_grants_group(self, pending_app, user, staff_user):
+        pending_app.decide(staff_user, approve=True)
+        cm = RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
+        cm.decide(staff_user, approve=True)
+        assert user_in_groups(user, "Content Managers")
+
+    def test_reject_revokes_grant_and_staff(self, pending_app, user, staff_user):
+        pending_app.decide(staff_user, approve=False, note="Low effort.")
+        user.refresh_from_db()
+        assert not user_in_groups(user, CONTRIBUTOR_GROUP)
+        assert user.is_staff is False
+        assert pending_app.decision_note == "Low effort."
+        assert Notification.objects.filter(
+            user=user, message__icontains="declined"
+        ).exists()
+
+    def test_reject_requires_note(self, pending_app, staff_user):
+        with pytest.raises(ValidationError):
+            pending_app.decide(staff_user, approve=False, note="")
+
+    def test_decided_app_cannot_be_decided_again(self, pending_app, staff_user):
+        pending_app.decide(staff_user, approve=True)
+        with pytest.raises(ValidationError):
+            pending_app.decide(staff_user, approve=True)
+
+
+class TestContributionLimits:
+    """Daily caps by tier — contribution and review."""
+
+    def test_cap_tiers(self, user, staff_user, chapter):
+        # plain student cannot contribute
+        assert contribution_cap(user) == 0
+        # unverified contributor → 10
+        app = RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        assert contribution_cap(user) == 10
+        # verified → 20
+        app.decide(staff_user, approve=True)
+        assert contribution_cap(user) == 20
+        # privileged → unlimited
+        assert contribution_cap(staff_user) is None
+
+    def test_review_cap_tiers(self, user, staff_user):
+        assert review_cap(staff_user) == 30
+        assert review_cap(user) is None
+
+    def test_contributions_today_counts_rows(self, user, staff_user, chapter):
+        RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        assert contributions_today(user) == 0
+        for i in range(3):
+            chapter.questions.create(created_by=user, text=f"q{i}", marks=1)
+        assert contributions_today(user) == 3
+
+    def test_enforce_raises_at_cap(self, user, staff_user, chapter):
+        RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        for i in range(10):
+            chapter.questions.create(created_by=user, text=f"q{i}", marks=1)
+        with pytest.raises(ValidationError):
+            enforce_contribution_cap(user)
+
+    def test_privileged_never_capped(self, staff_user):
+        enforce_contribution_cap(staff_user)  # must not raise
+        enforce_review_cap(staff_user)

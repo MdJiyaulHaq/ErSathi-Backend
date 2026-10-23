@@ -87,9 +87,7 @@ class TestQuestionCreateSerializer:
 
     def test_unsupported_type_rejected(self, chapter):
         serializer = QuestionCreateSerializer()
-        payload = self._payload(
-            chapter, question_type=Question.QuestionType.MATCH
-        )
+        payload = self._payload(chapter, question_type=Question.QuestionType.MATCH)
         with pytest.raises(drf_serializers.ValidationError):
             serializer.validate(payload)
 
@@ -167,9 +165,7 @@ class TestReviewWorkflow:
 class TestQuestionVisibility:
     """Students see published questions only; authors see their own drafts."""
 
-    def test_student_sees_only_published(
-        self, api, user, published_question, question
-    ):
+    def test_student_sees_only_published(self, api, user, published_question, question):
         api.force_authenticate(user)
         response = api.get("/api/v1/questions/")
         assert response.status_code == 200
@@ -182,8 +178,8 @@ class TestQuestionVisibility:
         response = api.get("/api/v1/questions/")
         assert response.status_code == 200
         ids = {row["id"] for row in response.data["results"]}
-        assert draft_question.id in ids   # own draft
-        assert question.id not in ids      # unowned draft stays hidden
+        assert draft_question.id in ids  # own draft
+        assert question.id not in ids  # unowned draft stays hidden
 
     def test_staff_sees_all_statuses(
         self, api, staff_user, published_question, question
@@ -208,9 +204,84 @@ class TestAnswerOptionViewSet:
             assert field in model_fields
 
     def test_viewsets_are_routed(self):
-        assert (
-            resolve("/api/v1/questions/options/").func.cls is AnswerOptionViewSet
+        assert resolve("/api/v1/questions/options/").func.cls is AnswerOptionViewSet
+        assert resolve("/api/v1/questions/stems/").func.cls is QuestionStemViewSet
+
+
+class TestReviewCap:
+    """Content Managers: 30 review decisions/day — enforced in
+    record_review so both the API and admin paths share the cap."""
+
+    def _seed_reviews(self, reviewer, question, n):
+        for _ in range(n):
+            QuestionReview.objects.create(
+                question=question,
+                reviewer=reviewer,
+                step=1,
+                decision=QuestionReview.Decision.APPROVED,
+                comment="seed",
+            )
+
+    def test_review_cap_blocks_31st_decision(self, draft_question, staff_user):
+        self._seed_reviews(staff_user, draft_question, 30)
+        draft_question.submit_for_review()
+        with pytest.raises(ValidationError):
+            draft_question.record_review(
+                reviewer=staff_user,
+                decision=QuestionReview.Decision.APPROVED,
+            )
+
+    def test_review_cap_29_reviews_still_allows(self, draft_question, staff_user):
+        self._seed_reviews(staff_user, draft_question, 29)
+        draft_question.submit_for_review()
+        draft_question.record_review(
+            reviewer=staff_user,
+            decision=QuestionReview.Decision.APPROVED,
         )
-        assert (
-            resolve("/api/v1/questions/stems/").func.cls is QuestionStemViewSet
+        draft_question.refresh_from_db()
+        assert draft_question.status == Question.Status.PUBLISHED
+
+
+class TestContributionCapApi:
+    """POST /questions/ enforces the daily cap — 400 with a readable
+    message once an unverified contributor hits 10."""
+
+    PAYLOAD = {
+        "question_type": "single_best_answer",
+        "text": "Cap probe?",
+        "marks": 1,
+        "difficulty": "easy",
+        "answer_options": [
+            {"text": "a", "is_correct": True},
+            {"text": "b", "is_correct": False},
+        ],
+    }
+
+    def test_11th_contribution_returns_400(self, api, user, chapter):
+        from core.models import RoleApplication
+
+        RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        for i in range(10):
+            Question.objects.create(
+                created_by=user, chapter=chapter, text=f"q{i}", marks=1
+            )
+        api.force_authenticate(user=user)
+        res = api.post(
+            "/api/v1/questions/",
+            {**self.PAYLOAD, "chapter": chapter.id},
+            format="json",
         )
+        assert res.status_code == 400
+        assert "Daily contribution limit" in str(res.data)
+
+    def test_under_cap_contribution_succeeds(self, api, user, chapter):
+        from core.models import RoleApplication
+
+        RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        api.force_authenticate(user=user)
+        res = api.post(
+            "/api/v1/questions/",
+            {**self.PAYLOAD, "chapter": chapter.id},
+            format="json",
+        )
+        assert res.status_code == 201
