@@ -6,11 +6,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
-from core.permissions import (
-    IsContentManagerOrReadOnly,
-    IsOwnerOrStaff,
-    is_privileged,
-)
+from core.permissions import IsContentManagerOrReadOnly, IsOwnerOrStaff, is_privileged
 from questions.models import AnswerOption
 
 from .models import Exam, ExamAttempt, ExamSection
@@ -23,11 +19,8 @@ from .serializers import (
 
 
 class ExamViewSet(viewsets.ModelViewSet):
-    queryset = (
-        Exam.objects.select_related("program", "created_by")
-        .prefetch_related(
-            "sections__items", "sections__pools__chapters", "sections__pools__topics"
-        )
+    queryset = Exam.objects.select_related("program", "created_by").prefetch_related(
+        "sections__items", "sections__pools__chapters", "sections__pools__topics"
     )
     serializer_class = ExamSerializer
     permission_classes = [permissions.IsAuthenticated, IsContentManagerOrReadOnly]

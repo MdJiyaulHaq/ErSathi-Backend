@@ -203,9 +203,7 @@ class SkillMastery(models.Model):
         on_delete=models.CASCADE,
         related_name="skill_mastery",
     )
-    topic = models.ForeignKey(
-        Topic, on_delete=models.CASCADE, related_name="masteries"
-    )
+    topic = models.ForeignKey(Topic, on_delete=models.CASCADE, related_name="masteries")
     level = models.CharField(
         max_length=15, choices=Level.choices, default=Level.NOT_STARTED
     )
@@ -291,9 +289,7 @@ class ReviewLog(models.Model):
         PRACTICE = "practice", _("Practice")
         REVIEW = "review", _("Spaced-repetition review")
 
-    card = models.ForeignKey(
-        ReviewCard, on_delete=models.CASCADE, related_name="logs"
-    )
+    card = models.ForeignKey(ReviewCard, on_delete=models.CASCADE, related_name="logs")
     rating = models.PositiveSmallIntegerField(
         help_text=_("SM-2 rating: 0-2 lapse, 3 hard, 4 good, 5 easy")
     )
@@ -317,9 +313,7 @@ class ReviewLog(models.Model):
         verbose_name_plural = _("review logs")
 
     def __str__(self):
-        return (
-            f"{self.card} — rating {self.rating} at {self.reviewed_at:%Y-%m-%d}"
-        )
+        return f"{self.card} — rating {self.rating} at {self.reviewed_at:%Y-%m-%d}"
 
 
 class StudyGoal(models.Model):

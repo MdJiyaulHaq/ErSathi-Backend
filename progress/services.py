@@ -55,9 +55,7 @@ def record_practice_answer(
         if session.user_id != user.pk:
             raise ValidationError({"session": "Not your session."})
         if session.status != PracticeSession.Status.IN_PROGRESS:
-            raise ValidationError(
-                {"session": "This session is no longer in progress."}
-            )
+            raise ValidationError({"session": "This session is no longer in progress."})
 
     is_correct = bool(selected_answer and selected_answer.is_correct)
     attempt = QuestionAttempt.objects.create(
@@ -84,9 +82,7 @@ def record_practice_answer(
         )
 
     if question.topic_id is not None:
-        update_mastery(
-            user=user, topic_id=question.topic_id, is_correct=is_correct
-        )
+        update_mastery(user=user, topic_id=question.topic_id, is_correct=is_correct)
 
     recompute_chapter_progress(user=user, chapter=question.chapter)
 

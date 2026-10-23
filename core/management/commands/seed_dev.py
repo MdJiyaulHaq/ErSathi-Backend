@@ -512,9 +512,7 @@ class Command(BaseCommand):
         # QuestionAdmin still restricts them to their own drafts.
         contrib.is_staff = True
         contrib.save()
-        Group.objects.get_or_create(name="Contributor")[0].user_set.add(
-            contrib
-        )
+        Group.objects.get_or_create(name="Contributor")[0].user_set.add(contrib)
 
         # A Content Manager who runs the review.
         manager, _ = User.objects.get_or_create(
@@ -528,9 +526,7 @@ class Command(BaseCommand):
         manager.set_password(STUDENT_PASSWORD)
         manager.is_staff = True
         manager.save()
-        Group.objects.get_or_create(name="Content Managers")[
-            0
-        ].user_set.add(manager)
+        Group.objects.get_or_create(name="Content Managers")[0].user_set.add(manager)
 
         self.stdout.write(f"users: {len(users)}")
 
@@ -636,9 +632,7 @@ class Command(BaseCommand):
                 },
             )
             if created:
-                for pos, opt_text in enumerate(
-                    ["O(n)", "O(log n)", "O(n²)", "O(1)"]
-                ):
+                for pos, opt_text in enumerate(["O(n)", "O(log n)", "O(n²)", "O(1)"]):
                     AnswerOption.objects.create(
                         question=draft_q,
                         text=opt_text,
@@ -928,8 +922,7 @@ class Command(BaseCommand):
                 title="BE Computer Engineering — Full Syllabus",
                 defaults={
                     "description": (
-                        "Complete IOE syllabus for the Computer "
-                        "Engineering program."
+                        "Complete IOE syllabus for the Computer " "Engineering program."
                     ),
                     "material_type": "SYLLABUS",
                     "program": comp,

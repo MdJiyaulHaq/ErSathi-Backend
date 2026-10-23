@@ -17,9 +17,7 @@ router.register(
 router.register(
     "practice-sessions", PracticeSessionViewSet, basename="practice-sessions"
 )
-router.register(
-    "chapter-progress", ChapterProgressViewSet, basename="chapter-progress"
-)
+router.register("chapter-progress", ChapterProgressViewSet, basename="chapter-progress")
 router.register("skill-mastery", SkillMasteryViewSet, basename="skill-mastery")
 router.register("review-cards", ReviewCardViewSet, basename="review-cards")
 router.register("study-goals", StudyGoalViewSet, basename="study-goals")

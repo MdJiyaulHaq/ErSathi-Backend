@@ -167,25 +167,19 @@ class TestBookmarkedItem:
 
     def test_bookmark_question(self, user, question):
         ct, oid = _question_ct(question)
-        mark = BookmarkedItem.objects.create(
-            user=user, content_type=ct, object_id=oid
-        )
+        mark = BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
         assert mark.content_object == question
 
     def test_duplicate_bookmark_rejected(self, user, question):
         ct, oid = _question_ct(question)
         BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
         with pytest.raises(Exception):
-            BookmarkedItem.objects.create(
-                user=user, content_type=ct, object_id=oid
-            )
+            BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
 
     def test_owner_scoping(self, api, user, staff_user, question):
         ct, oid = _question_ct(question)
         BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
-        BookmarkedItem.objects.create(
-            user=staff_user, content_type=ct, object_id=oid
-        )
+        BookmarkedItem.objects.create(user=staff_user, content_type=ct, object_id=oid)
 
         api.force_authenticate(user)
         response = api.get("/api/v1/bookmarks/")
@@ -241,9 +235,7 @@ class TestComment:
         with pytest.raises(ValidationError):
             stray.full_clean()
 
-    def test_public_read_and_soft_delete(
-        self, api, user, staff_user, question
-    ):
+    def test_public_read_and_soft_delete(self, api, user, staff_user, question):
         ct, oid = _question_ct(question)
         comment = Comment.objects.create(
             user=user, content_type=ct, object_id=oid, body="visible"

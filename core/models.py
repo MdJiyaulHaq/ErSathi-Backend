@@ -111,9 +111,7 @@ class StudentProfile(models.Model):
             "deletion. Signing back in within the grace period restores it."
         ),
     )
-    avatar = models.ImageField(
-        _("avatar"), upload_to="avatars/", blank=True, null=True
-    )
+    avatar = models.ImageField(_("avatar"), upload_to="avatars/", blank=True, null=True)
     registration_date = models.DateTimeField(auto_now_add=True)
     last_active = models.DateTimeField(auto_now=True)
 
@@ -195,9 +193,7 @@ class RoleApplication(UuidPrimaryKeyModel):
         on_delete=models.CASCADE,
         related_name="role_applications",
     )
-    target_role = models.CharField(
-        max_length=20, choices=TargetRole.choices
-    )
+    target_role = models.CharField(max_length=20, choices=TargetRole.choices)
     motivation = models.TextField(blank=True)
     status = models.CharField(
         max_length=10,
@@ -260,9 +256,7 @@ class RoleApplication(UuidPrimaryKeyModel):
             )
         if target_role == cls.TargetRole.CONTRIBUTOR:
             if user_in_groups(user, CONTRIBUTOR_GROUP):
-                raise ValidationError(
-                    {"target_role": "You are already a contributor."}
-                )
+                raise ValidationError({"target_role": "You are already a contributor."})
         elif target_role == cls.TargetRole.CONTENT_MANAGER:
             if user_in_groups(user, CONTENT_MANAGER_GROUP):
                 raise ValidationError(
@@ -292,8 +286,7 @@ class RoleApplication(UuidPrimaryKeyModel):
             raise ValidationError(
                 {
                     "target_role": (
-                        "You already have a pending application for "
-                        "this role."
+                        "You already have a pending application for " "this role."
                     )
                 }
             )
@@ -331,18 +324,14 @@ class RoleApplication(UuidPrimaryKeyModel):
         the applicant knows why.
         """
         if not approve and not note.strip():
-            raise ValidationError(
-                "A decision reason is required when rejecting."
-            )
+            raise ValidationError("A decision reason is required when rejecting.")
 
         # Lock the row — two admins deciding simultaneously must not
         # overwrite each other (second caller sees the fresh status).
         with transaction.atomic():
             locked = type(self).objects.select_for_update().get(pk=self.pk)
             if locked.status != self.Status.PENDING:
-                raise ValidationError(
-                    "This application has already been decided."
-                )
+                raise ValidationError("This application has already been decided.")
             self._decide_locked(decided_by, approve, note)
 
     def _decide_locked(self, decided_by, approve, note):
@@ -413,13 +402,10 @@ class RoleApplication(UuidPrimaryKeyModel):
     def _notify_decision(self):
         role_label = self.get_target_role_display()
         if self.status == self.Status.APPROVED:
-            message = (
-                f"Your {role_label} application was approved."
-                + (
-                    " You are now a verified contributor."
-                    if self.target_role == self.TargetRole.CONTRIBUTOR
-                    else ""
-                )
+            message = f"Your {role_label} application was approved." + (
+                " You are now a verified contributor."
+                if self.target_role == self.TargetRole.CONTRIBUTOR
+                else ""
             )
         else:
             message = (

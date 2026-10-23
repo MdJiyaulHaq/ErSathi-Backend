@@ -88,15 +88,11 @@ class LeaderboardSerializer(serializers.ModelSerializer):
         return obj.user.get_full_name() or obj.user.username
 
     def get_avatar_url(self, obj):
-        avatar = getattr(
-            getattr(obj.user, "student_profile", None), "avatar", None
-        )
+        avatar = getattr(getattr(obj.user, "student_profile", None), "avatar", None)
         if not avatar or not avatar.name:
             return None
         request = self.context.get("request")
-        return (
-            request.build_absolute_uri(avatar.url) if request else avatar.url
-        )
+        return request.build_absolute_uri(avatar.url) if request else avatar.url
 
 
 class StreakSerializer(serializers.ModelSerializer):

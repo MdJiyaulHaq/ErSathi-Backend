@@ -76,10 +76,7 @@ class QuestionSerializer(serializers.ModelSerializer):
         # may see which option is correct.
         request = self.context.get("request")
         user = getattr(request, "user", None)
-        is_reviewer = bool(
-            user
-            and is_privileged(user)
-        )
+        is_reviewer = bool(user and is_privileged(user))
         if not is_reviewer:
             for option in data.get("options", []):
                 option.pop("is_correct", None)

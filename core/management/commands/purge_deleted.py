@@ -42,6 +42,4 @@ class Command(BaseCommand):
             profile.save()
             count += 1
 
-        self.stdout.write(
-            self.style.SUCCESS(f"Anonymized {count} expired account(s).")
-        )
+        self.stdout.write(self.style.SUCCESS(f"Anonymized {count} expired account(s)."))

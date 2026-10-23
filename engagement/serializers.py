@@ -39,9 +39,7 @@ class UserNoteSerializer(serializers.ModelSerializer):
                 "A note targets either a question or a topic, not both."
             )
         if not question and not topic:
-            raise serializers.ValidationError(
-                "A note needs a question or a topic."
-            )
+            raise serializers.ValidationError("A note needs a question or a topic.")
         return data
 
 
@@ -80,9 +78,7 @@ BOOKMARKABLE_MODELS = {
 
 
 class BookmarkedItemSerializer(serializers.ModelSerializer):
-    target_model = serializers.CharField(
-        source="content_type.model", read_only=True
-    )
+    target_model = serializers.CharField(source="content_type.model", read_only=True)
     target_label = serializers.SerializerMethodField()
     target_context = serializers.SerializerMethodField()
     # Write-only alias so clients send {'model': 'question', ...}
@@ -121,9 +117,7 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
                 app_label=target[0], model=target[1]
             )
         elif self.instance is None and not attrs.get("content_type"):
-            raise serializers.ValidationError(
-                "model or content_type is required."
-            )
+            raise serializers.ValidationError("model or content_type is required.")
         return attrs
 
     def get_target_label(self, obj):
@@ -192,8 +186,10 @@ class CommentSerializer(serializers.ModelSerializer):
             )
             if not same_target:
                 raise serializers.ValidationError(
-                    {"parent": "A reply must target the same object "
-                               "as its parent comment."}
+                    {
+                        "parent": "A reply must target the same object "
+                        "as its parent comment."
+                    }
                 )
             if parent.parent_id:
                 raise serializers.ValidationError(

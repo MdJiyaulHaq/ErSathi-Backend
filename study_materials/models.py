@@ -93,8 +93,7 @@ class StudyMaterial(models.Model):
     def clean(self):
         errors = {}
         scope_count = sum(
-            x is not None
-            for x in (self.chapter_id, self.subject_id, self.program_id)
+            x is not None for x in (self.chapter_id, self.subject_id, self.program_id)
         )
         if scope_count != 1:
             errors["chapter"] = (
@@ -102,13 +101,9 @@ class StudyMaterial(models.Model):
             )
         if self.material_type == self.MaterialType.SYLLABUS:
             if self.program_id is None:
-                errors["program"] = (
-                    "Syllabus materials must attach to a program."
-                )
+                errors["program"] = "Syllabus materials must attach to a program."
         elif self.program_id is not None:
-            errors["program"] = (
-                "Only syllabus materials attach to a program."
-            )
+            errors["program"] = "Only syllabus materials attach to a program."
         if not self.file and not self.external_url:
             errors["file"] = "Provide a file or an external URL."
         if errors:

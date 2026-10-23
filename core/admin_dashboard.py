@@ -57,13 +57,25 @@ def _my_work_section(user):
         "title": "Your work",
         "icon": "person",
         "metrics": [
-            _metric("My drafts", counts["draft"], "edit_note",
-                    qlink + "?status__exact=draft"),
-            _metric("My questions in review", counts["in_review"], "fact_check",
-                    qlink + "?status__exact=in_review",
-                    accent=counts["in_review"] > 0),
-            _metric("My published", counts["published"], "quiz",
-                    qlink + "?status__exact=published"),
+            _metric(
+                "My drafts",
+                counts["draft"],
+                "edit_note",
+                qlink + "?status__exact=draft",
+            ),
+            _metric(
+                "My questions in review",
+                counts["in_review"],
+                "fact_check",
+                qlink + "?status__exact=in_review",
+                accent=counts["in_review"] > 0,
+            ),
+            _metric(
+                "My published",
+                counts["published"],
+                "quiz",
+                qlink + "?status__exact=published",
+            ),
         ],
     }
 
@@ -125,9 +137,7 @@ def _staff_sections(user):
         draft=Count("pk", filter=Q(status="draft")),
         published=Count("pk", filter=Q(status="published")),
     )
-    open_flags = FlaggedItem.objects.filter(
-        status=FlaggedItem.Status.OPEN
-    ).count()
+    open_flags = FlaggedItem.objects.filter(status=FlaggedItem.Status.OPEN).count()
     pending_apps = RoleApplication.objects.filter(
         status=RoleApplication.Status.PENDING
     ).count()
@@ -137,33 +147,51 @@ def _staff_sections(user):
             "title": "Review queue",
             "icon": "fact_check",
             "metrics": [
-                _metric("Questions in review", counts["in_review"], "fact_check",
-                        qlink + "?status__exact=in_review" if qlink else "",
-                        accent=counts["in_review"] > 0),
-                _metric("Open flags", open_flags, "flag",
-                        link("engagement.view_flaggeditem",
-                             "admin:engagement_flaggeditem_changelist",
-                             "?status__exact=open"),
-                        accent=open_flags > 0),
-                _metric("Draft questions", counts["draft"], "edit_note",
-                        qlink + "?status__exact=draft" if qlink else ""),
+                _metric(
+                    "Questions in review",
+                    counts["in_review"],
+                    "fact_check",
+                    qlink + "?status__exact=in_review" if qlink else "",
+                    accent=counts["in_review"] > 0,
+                ),
+                _metric(
+                    "Open flags",
+                    open_flags,
+                    "flag",
+                    link(
+                        "engagement.view_flaggeditem",
+                        "admin:engagement_flaggeditem_changelist",
+                        "?status__exact=open",
+                    ),
+                    accent=open_flags > 0,
+                ),
+                _metric(
+                    "Draft questions",
+                    counts["draft"],
+                    "edit_note",
+                    qlink + "?status__exact=draft" if qlink else "",
+                ),
                 _metric(
                     "Rejected (7d)",
                     QuestionReview.objects.filter(
                         decision="rejected", created_at__gte=week
                     ).count(),
                     "block",
-                    link("questions.view_questionreview",
-                         "admin:questions_questionreview_changelist",
-                         "?decision__exact=rejected"),
+                    link(
+                        "questions.view_questionreview",
+                        "admin:questions_questionreview_changelist",
+                        "?decision__exact=rejected",
+                    ),
                 ),
                 _metric(
                     "Role applications",
                     pending_apps,
                     "how_to_reg",
-                    link("core.view_roleapplication",
-                         "admin:core_roleapplication_changelist",
-                         "?status__exact=pending"),
+                    link(
+                        "core.view_roleapplication",
+                        "admin:core_roleapplication_changelist",
+                        "?status__exact=pending",
+                    ),
                     accent=pending_apps > 0,
                 ),
             ],
@@ -172,29 +200,48 @@ def _staff_sections(user):
             "title": "Content bank",
             "icon": "inventory_2",
             "metrics": [
-                _metric("Published questions", counts["published"], "quiz",
-                        qlink + "?status__exact=published" if qlink else ""),
-                _metric("Question stems", QuestionStem.objects.count(),
-                        "article",
-                        link("questions.view_questionstem",
-                             "admin:questions_questionstem_changelist")),
-                _metric("Study materials", StudyMaterial.objects.count(),
-                        "library_books",
-                        link("study_materials.view_studymaterial",
-                             "admin:study_materials_studymaterial_changelist")),
-                _metric("Exams", Exam.objects.count(), "assignment",
-                        link("assessments.view_exam",
-                             "admin:assessments_exam_changelist")),
+                _metric(
+                    "Published questions",
+                    counts["published"],
+                    "quiz",
+                    qlink + "?status__exact=published" if qlink else "",
+                ),
+                _metric(
+                    "Question stems",
+                    QuestionStem.objects.count(),
+                    "article",
+                    link(
+                        "questions.view_questionstem",
+                        "admin:questions_questionstem_changelist",
+                    ),
+                ),
+                _metric(
+                    "Study materials",
+                    StudyMaterial.objects.count(),
+                    "library_books",
+                    link(
+                        "study_materials.view_studymaterial",
+                        "admin:study_materials_studymaterial_changelist",
+                    ),
+                ),
+                _metric(
+                    "Exams",
+                    Exam.objects.count(),
+                    "assignment",
+                    link("assessments.view_exam", "admin:assessments_exam_changelist"),
+                ),
             ],
         },
         {
             "title": "People",
             "icon": "groups",
             "metrics": [
-                _metric("Students",
-                        user_model.objects.filter(is_staff=False).count(),
-                        "school",
-                        link("core.view_user", "admin:core_user_changelist")),
+                _metric(
+                    "Students",
+                    user_model.objects.filter(is_staff=False).count(),
+                    "school",
+                    link("core.view_user", "admin:core_user_changelist"),
+                ),
                 _metric(
                     "New signups (7d)",
                     user_model.objects.filter(date_joined__gte=week).count(),
@@ -204,14 +251,18 @@ def _staff_sections(user):
                 _metric(
                     "Active contributors (7d)",
                     Question.objects.filter(created_at__gte=week)
-                    .values("created_by").distinct().count(),
+                    .values("created_by")
+                    .distinct()
+                    .count(),
                     "edit_note",
                     qlink,
                 ),
-                _metric("Staff accounts",
-                        user_model.objects.filter(is_staff=True).count(),
-                        "badge",
-                        link("core.view_user", "admin:core_user_changelist")),
+                _metric(
+                    "Staff accounts",
+                    user_model.objects.filter(is_staff=True).count(),
+                    "badge",
+                    link("core.view_user", "admin:core_user_changelist"),
+                ),
             ],
         },
         {
@@ -222,8 +273,10 @@ def _staff_sections(user):
                     "Exam attempts",
                     ExamAttempt.objects.filter(created_at__gte=week).count(),
                     "assignment_turned_in",
-                    link("assessments.view_examattempt",
-                         "admin:assessments_examattempt_changelist"),
+                    link(
+                        "assessments.view_examattempt",
+                        "admin:assessments_examattempt_changelist",
+                    ),
                 ),
                 _metric(
                     "Practice sessions",
@@ -234,8 +287,10 @@ def _staff_sections(user):
                     "Reviews completed",
                     QuestionReview.objects.filter(created_at__gte=week).count(),
                     "rate_review",
-                    link("questions.view_questionreview",
-                         "admin:questions_questionreview_changelist"),
+                    link(
+                        "questions.view_questionreview",
+                        "admin:questions_questionreview_changelist",
+                    ),
                 ),
             ],
         },
@@ -260,8 +315,6 @@ def dashboard_callback(request, context):
         log_entries = log_entries.filter(user=user)
 
     context["dashboard_sections"] = sections
-    context["recent_log_entries"] = log_entries.order_by("-action_time")[
-        :LOG_LIMIT
-    ]
+    context["recent_log_entries"] = log_entries.order_by("-action_time")[:LOG_LIMIT]
     context["dashboard_privileged"] = privileged
     return context

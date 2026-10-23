@@ -84,9 +84,7 @@ class TestFrozenPaper:
         )
         AnswerOption.objects.create(question=q_new, text="yes", is_correct=True)
         q_new.submit_for_review()
-        q_new.record_review(
-            reviewer=reviewer1, decision="approved"
-        )
+        q_new.record_review(reviewer=reviewer1, decision="approved")
 
         assert attempt.paper.count() == count_before
 
@@ -133,9 +131,7 @@ class TestGrading:
     exam's rule — IOE-style negative marking included."""
 
     def _wrong_option(self, question):
-        return AnswerOption.objects.filter(
-            question=question, is_correct=False
-        ).first()
+        return AnswerOption.objects.filter(question=question, is_correct=False).first()
 
     def test_correct_answer_scores_marks(self, user, exam, published_questions):
         attempt = exam.start_attempt(user)
@@ -170,17 +166,14 @@ class TestGrading:
         # 3 wrong 2-mark answers * -0.10 fraction = -0.60
         assert attempt.raw_score == Decimal("-0.60")
         assert all(
-            item.marks_awarded == Decimal("-0.20")
-            for item in attempt.paper.all()
+            item.marks_awarded == Decimal("-0.20") for item in attempt.paper.all()
         )
 
     def test_unanswered_scores_zero(self, user, exam):
         attempt = exam.start_attempt(user)
         attempt.submit()
         assert attempt.raw_score == Decimal("0.00")
-        assert all(
-            item.is_correct is None for item in attempt.paper.all()
-        )
+        assert all(item.is_correct is None for item in attempt.paper.all())
 
     def test_foreign_option_rejected(self, user, exam, published_questions):
         attempt = exam.start_attempt(user)
@@ -278,12 +271,11 @@ class TestAttemptAPI:
         assert response.status_code == 200
         assert response.data["count"] == 1  # own attempt only
 
-    def test_attempts_scoped_to_exam(
-        self, user, exam, staff_user, published_questions
-    ):
+    def test_attempts_scoped_to_exam(self, user, exam, staff_user, published_questions):
         """Regression: nested attempts used to ignore exam_pk."""
-        other = Exam.objects.create(title="Other Exam", duration=30,
-                                    created_by=staff_user)
+        other = Exam.objects.create(
+            title="Other Exam", duration=30, created_by=staff_user
+        )
         s = ExamSection.objects.create(
             exam=other, title="F", position=1, kind=ExamSection.Kind.FIXED
         )

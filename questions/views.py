@@ -93,9 +93,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
         profile = getattr(request.user, "student_profile", None)
         if profile is not None:
             # M2M join can duplicate rows for cross-listed subjects.
-            qs = qs.filter(
-                chapter__subject__programs=profile.program
-            ).distinct()
+            qs = qs.filter(chapter__subject__programs=profile.program).distinct()
 
         subject_id = request.query_params.get("subject")
         if subject_id:
@@ -107,11 +105,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
         # Weighted draw without replacement: w = chapter.weight
         # x subject.weight. Pools are small (per-scope question bank),
         # so a repeated random.choices + pop is cheap and clear.
-        pool = list(
-            qs.values_list(
-                "id", "chapter__weight", "chapter__subject__weight"
-            )
-        )
+        pool = list(qs.values_list("id", "chapter__weight", "chapter__subject__weight"))
         weights = [cw * sw for _id, cw, sw in pool]
         picked: list[int] = []
         while pool and len(picked) < count:

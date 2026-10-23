@@ -1,12 +1,6 @@
 from rest_framework import serializers
 
-from .models import (
-    Exam,
-    ExamAttempt,
-    ExamSection,
-    SectionItem,
-    SectionPool,
-)
+from .models import Exam, ExamAttempt, ExamSection, SectionItem, SectionPool
 
 
 class SectionItemSerializer(serializers.ModelSerializer):
@@ -130,9 +124,11 @@ class PaperQuestionSerializer(serializers.Serializer):
             and item.attempt.status != ExamAttempt.Status.COMPLETED
         ):
             return None
-        return item.question.options.filter(is_correct=True).values_list(
-            "id", flat=True
-        ).first()
+        return (
+            item.question.options.filter(is_correct=True)
+            .values_list("id", flat=True)
+            .first()
+        )
 
 
 class ExamAttemptSerializer(serializers.ModelSerializer):
@@ -167,6 +163,4 @@ class ExamAttemptSerializer(serializers.ModelSerializer):
 class AnswerInputSerializer(serializers.Serializer):
     slot = serializers.IntegerField()
     selected_option = serializers.IntegerField(allow_null=True)
-    time_taken = serializers.IntegerField(
-        required=False, allow_null=True, min_value=0
-    )
+    time_taken = serializers.IntegerField(required=False, allow_null=True, min_value=0)

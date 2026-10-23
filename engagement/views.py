@@ -102,9 +102,7 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
             FlaggedItem.Status.DISMISSED,
             FlaggedItem.Status.REVIEWED,
         ):
-            serializer.save(
-                resolved_by=self.request.user, resolved_at=timezone.now()
-            )
+            serializer.save(resolved_by=self.request.user, resolved_at=timezone.now())
         else:
             serializer.save()
 

@@ -44,7 +44,6 @@ class Command(BaseCommand):
         qs.delete()
         self.stdout.write(
             self.style.SUCCESS(
-                f"Purged {count} read notification(s) older than "
-                f"{days} day(s)."
+                f"Purged {count} read notification(s) older than " f"{days} day(s)."
             )
         )

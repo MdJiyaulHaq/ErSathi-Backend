@@ -68,9 +68,7 @@ class TestPracticeService:
                 user=user, question=target_question, selected_answer=stranger_option
             )
 
-    def test_reanswering_appends_not_overwrites(
-        self, user, question_with_options
-    ):
+    def test_reanswering_appends_not_overwrites(self, user, question_with_options):
         """The old unique(student, question) made every question a one-shot.
         Practice platforms live on repetition — history appends."""
         question, options = question_with_options
@@ -86,9 +84,7 @@ class TestPracticeService:
 
     def test_answer_schedules_review_card(self, user, question_with_options):
         question, options = question_with_options
-        record_practice_answer(
-            user=user, question=question, selected_answer=options[1]
-        )
+        record_practice_answer(user=user, question=question, selected_answer=options[1])
 
         card = ReviewCard.objects.get(user=user, question=question)
         assert card.reps == 1
@@ -115,9 +111,7 @@ class TestPracticeService:
 
     def test_due_queue_only_returns_due(self, user, question_with_options):
         question, options = question_with_options
-        record_practice_answer(
-            user=user, question=question, selected_answer=options[1]
-        )
+        record_practice_answer(user=user, question=question, selected_answer=options[1])
         # card due tomorrow — nothing due now
         assert list(due_review_cards(user)) == []
 
@@ -138,9 +132,7 @@ class TestSkillMastery:
         question.topic = topic
         question.save()
 
-        record_practice_answer(
-            user=user, question=question, selected_answer=options[1]
-        )
+        record_practice_answer(user=user, question=question, selected_answer=options[1])
 
         mastery = SkillMastery.objects.get(user=user, topic=topic)
         assert mastery.questions_attempted == 1
@@ -174,9 +166,7 @@ class TestSkillMastery:
 
     def test_untagged_questions_skip_mastery(self, user, question_with_options):
         question, options = question_with_options
-        record_practice_answer(
-            user=user, question=question, selected_answer=options[1]
-        )
+        record_practice_answer(user=user, question=question, selected_answer=options[1])
         assert SkillMastery.objects.filter(user=user).count() == 0
 
 

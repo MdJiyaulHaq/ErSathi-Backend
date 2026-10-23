@@ -74,14 +74,9 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
         chapter = attrs.get("chapter", getattr(inst, "chapter", None))
         subject = attrs.get("subject", getattr(inst, "subject", None))
         program = attrs.get("program", getattr(inst, "program", None))
-        mtype = attrs.get(
-            "material_type", getattr(inst, "material_type", None)
-        )
+        mtype = attrs.get("material_type", getattr(inst, "material_type", None))
         file_val = attrs.get("file") or (inst.file if inst else None)
-        url_val = (
-            attrs.get("external_url", getattr(inst, "external_url", ""))
-            or ""
-        )
+        url_val = attrs.get("external_url", getattr(inst, "external_url", "")) or ""
 
         errors = {}
         if sum(x is not None for x in (chapter, subject, program)) != 1:
@@ -90,13 +85,9 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             )
         if mtype == StudyMaterial.MaterialType.SYLLABUS:
             if program is None:
-                errors["program"] = (
-                    "Syllabus materials must attach to a program."
-                )
+                errors["program"] = "Syllabus materials must attach to a program."
         elif program is not None:
-            errors["program"] = (
-                "Only syllabus materials attach to a program."
-            )
+            errors["program"] = "Only syllabus materials attach to a program."
         if not file_val and not url_val:
             errors["file"] = "Provide a file or an external URL."
         if errors:

@@ -100,9 +100,7 @@ class TestTaxonomyTree:
 
     def test_slugs_auto_generated(self):
         field = Field.objects.create(name="Arts")
-        program = Program.objects.create(
-            field=field, name="Fine Arts", code="FA101"
-        )
+        program = Program.objects.create(field=field, name="Fine Arts", code="FA101")
         subject = Subject.objects.create(name="Engineering Mathematics", code="SH401")
         assert field.slug == "arts"
         assert program.slug == "fine-arts"

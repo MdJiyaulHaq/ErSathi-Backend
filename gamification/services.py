@@ -141,9 +141,7 @@ def touch_streak(user):
 
         notify(
             user,
-            message=(
-                f"{streak.current_count}-day streak — keep it going!"
-            ),
+            message=(f"{streak.current_count}-day streak — keep it going!"),
             type=Notification.NotificationType.STREAK,
         )
     return streak

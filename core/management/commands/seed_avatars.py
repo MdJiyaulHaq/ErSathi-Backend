@@ -43,6 +43,4 @@ class Command(BaseCommand):
             except Exception as exc:  # noqa: BLE001 — report and continue
                 self.stderr.write(f"  {username}: failed ({exc})")
 
-        self.stdout.write(
-            self.style.SUCCESS(f"Seeded {seeded} avatar(s)")
-        )
+        self.stdout.write(self.style.SUCCESS(f"Seeded {seeded} avatar(s)"))

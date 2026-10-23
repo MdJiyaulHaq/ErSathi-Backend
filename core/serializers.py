@@ -76,9 +76,7 @@ class NotificationSerializer(serializers.ModelSerializer):
 class StudentProfileSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     program_name = serializers.CharField(source="program.name", read_only=True)
-    field_name = serializers.CharField(
-        source="program.field.name", read_only=True
-    )
+    field_name = serializers.CharField(source="program.field.name", read_only=True)
     # Declared explicitly so model validators don't run before
     # normalize-then-validate in validate_phone (auto-fields get the
     # model's validators copied and would reject raw input first).
@@ -104,8 +102,7 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             digits = "+" + digits
         if not re.fullmatch(r"\+[1-9]\d{7,14}", digits):
             raise serializers.ValidationError(
-                "Enter the phone number in international format "
-                "(+XXXXXXXXXXXXXXX)."
+                "Enter the phone number in international format " "(+XXXXXXXXXXXXXXX)."
             )
         return digits
 

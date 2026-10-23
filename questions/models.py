@@ -227,8 +227,10 @@ class AnswerOption(models.Model):
     shuffle = models.BooleanField(
         _("shuffle"),
         default=True,
-        help_text=_("Disable for options like 'All of the above' that must "
-                    "keep their position."),
+        help_text=_(
+            "Disable for options like 'All of the above' that must "
+            "keep their position."
+        ),
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -261,9 +263,7 @@ class QuestionReview(models.Model):
         on_delete=models.PROTECT,
         related_name="question_reviews",
     )
-    decision = models.CharField(
-        _("decision"), max_length=10, choices=Decision.choices
-    )
+    decision = models.CharField(_("decision"), max_length=10, choices=Decision.choices)
     comment = models.TextField(_("comment"), blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 

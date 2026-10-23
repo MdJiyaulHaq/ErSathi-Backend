@@ -4,14 +4,10 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.mixins import CreateModelMixin, ListModelMixin
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.mixins import CreateModelMixin, ListModelMixin
-from rest_framework.viewsets import (
-    GenericViewSet,
-    ModelViewSet,
-    ReadOnlyModelViewSet,
-)
+from rest_framework.viewsets import GenericViewSet, ModelViewSet, ReadOnlyModelViewSet
 
 from core.contribution_limits import (
     contribution_cap,
@@ -57,9 +53,7 @@ class StudentProfileViewSet(ModelViewSet):
         # user_id is read-only in the serializer — ownership comes from the
         # request. OneToOne: a second profile for the same user is invalid.
         if StudentProfile.objects.filter(user=self.request.user).exists():
-            raise ValidationError(
-                {"detail": "Profile already exists for this user."}
-            )
+            raise ValidationError({"detail": "Profile already exists for this user."})
         serializer.save(user=self.request.user)
 
     def get_queryset(self):
@@ -69,9 +63,7 @@ class StudentProfileViewSet(ModelViewSet):
             return super().get_queryset()
         return super().get_queryset().filter(user=self.request.user)
 
-    @action(
-        detail=False, methods=["GET", "PUT", "PATCH", "DELETE", "OPTIONS"]
-    )
+    @action(detail=False, methods=["GET", "PUT", "PATCH", "DELETE", "OPTIONS"])
     def me(self, request):
         user_id = request.user.id
         if request.method == "GET":
@@ -150,8 +142,10 @@ class NotificationViewSet(ReadOnlyModelViewSet):
     def mark_all_read(self, request):
         from django.utils import timezone
 
-        updated = self.get_queryset().filter(is_read=False).update(
-            is_read=True, read_at=timezone.now()
+        updated = (
+            self.get_queryset()
+            .filter(is_read=False)
+            .update(is_read=True, read_at=timezone.now())
         )
         return Response({"marked_read": updated})
 
@@ -161,9 +155,7 @@ class NotificationViewSet(ReadOnlyModelViewSet):
         return Response({"unread": count})
 
 
-class RoleApplicationViewSet(
-    CreateModelMixin, ListModelMixin, GenericViewSet
-):
+class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):
     """Role requests — students/contributors apply; staff decide in admin.
 
     GET /role-applications/          → own application history
@@ -176,9 +168,9 @@ class RoleApplicationViewSet(
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return RoleApplication.objects.filter(
-            user=self.request.user
-        ).select_related("decided_by")
+        return RoleApplication.objects.filter(user=self.request.user).select_related(
+            "decided_by"
+        )
 
     @action(detail=False, methods=["get"])
     def me(self, request):
@@ -190,9 +182,7 @@ class RoleApplicationViewSet(
                 ).data,
                 "is_contributor": is_contributor(user),
                 "is_verified_contributor": is_verified_contributor(user),
-                "is_content_manager": user_in_groups(
-                    user, CONTENT_MANAGER_GROUP
-                ),
+                "is_content_manager": user_in_groups(user, CONTENT_MANAGER_GROUP),
                 "contributions_today": contributions_today(user),
                 "contribution_cap": contribution_cap(user),
                 "reviews_today": reviews_today(user),

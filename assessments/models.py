@@ -217,9 +217,7 @@ class ExamSection(models.Model):
         FIXED = "fixed", "Fixed question list"
         POOL = "pool", "Drawn from pools"
 
-    exam = models.ForeignKey(
-        Exam, on_delete=models.CASCADE, related_name="sections"
-    )
+    exam = models.ForeignKey(Exam, on_delete=models.CASCADE, related_name="sections")
     title = models.CharField(max_length=200)
     instructions = models.TextField(blank=True)
     position = models.PositiveSmallIntegerField(default=0)
@@ -273,9 +271,7 @@ class SectionPool(models.Model):
     chapters = models.ManyToManyField(
         "taxonomy.Chapter", blank=True, related_name="pools"
     )
-    topics = models.ManyToManyField(
-        "taxonomy.Topic", blank=True, related_name="pools"
-    )
+    topics = models.ManyToManyField("taxonomy.Topic", blank=True, related_name="pools")
     difficulty = models.CharField(
         max_length=10,
         choices=Question.Difficulty.choices,
@@ -306,9 +302,7 @@ class SectionPool(models.Model):
     def clean(self):
         super().clean()
         if not self.chapters.exists() and not self.topics.exists():
-            raise ValidationError(
-                "A pool must scope to at least one chapter or topic."
-            )
+            raise ValidationError("A pool must scope to at least one chapter or topic.")
 
     def draw_questions(self):
         """Published questions matching this pool's scope, ready to draw."""
@@ -405,9 +399,7 @@ class ExamAttempt(UuidPrimaryKeyModel):
         """Save the answer for one paper slot (the frozen paper is the
         authority — only slots on this attempt's paper are writable)."""
         if self.status != self.Status.IN_PROGRESS:
-            raise ValidationError(
-                {"attempt": "This attempt is no longer in progress."}
-            )
+            raise ValidationError({"attempt": "This attempt is no longer in progress."})
         if self._expire_if_deadline_passed():
             raise ValidationError(
                 {"attempt": "Time expired — the attempt was auto-submitted."}
