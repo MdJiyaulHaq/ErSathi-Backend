@@ -106,6 +106,7 @@ class PaperQuestionSerializer(serializers.Serializer):
     marks_awarded = serializers.DecimalField(
         max_digits=6, decimal_places=2, allow_null=True
     )
+    correct_option = serializers.SerializerMethodField()
 
     def get_options(self, item):
         by_id = {
@@ -117,6 +118,21 @@ class PaperQuestionSerializer(serializers.Serializer):
             for option_id in item.shuffled_option_ids
             if option_id in by_id
         ]
+
+    def get_correct_option(self, item):
+        """Correct option id — null while grading is hidden (timed mode
+        pre-submit); revealed once is_correct is set (tutor per-answer)
+        or once the attempt is completed (full review incl. skips)."""
+        from .models import ExamAttempt
+
+        if (
+            item.is_correct is None
+            and item.attempt.status != ExamAttempt.Status.COMPLETED
+        ):
+            return None
+        return item.question.options.filter(is_correct=True).values_list(
+            "id", flat=True
+        ).first()
 
 
 class ExamAttemptSerializer(serializers.ModelSerializer):

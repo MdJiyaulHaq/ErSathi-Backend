@@ -19,7 +19,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from assessments.models import Exam, ExamSection
+from assessments.models import Exam, ExamSection, SectionItem
 from core.models import Notification, StudentProfile
 from engagement.models import (
     BookmarkedItem,
@@ -60,6 +60,11 @@ STUDENTS = [
     ("sabina", "Sabina", "Thapa"),
     ("sagar", "Sagar", "KC"),
     ("sunita", "Sunita", "Dahal"),
+    ("sushant", "Sushant", "Pandey"),
+    ("tara", "Tara", "Lama"),
+    ("ujjwal", "Ujjwal", "Basnet"),
+    ("yojana", "Yojana", "Maharjan"),
+    ("roshan", "Roshan", "Shah"),
 ]
 
 SUBJECTS = [
@@ -863,14 +868,27 @@ class Command(BaseCommand):
                     "created_by": md,
                 },
             )
+            secs = []
             for pos, sec in enumerate(
                 ["Section A — Concepts", "Section B — Applied"], start=1
             ):
-                ExamSection.objects.get_or_create(
+                s, _ = ExamSection.objects.get_or_create(
                     exam=e,
                     title=sec,
                     defaults={"position": pos, "kind": "fixed"},
                 )
+                secs.append(s)
+            # Pin published questions into the fixed sections — half into
+            # Section A, the rest into Section B — so a frozen paper
+            # actually has questions to draw from.
+            half = (len(questions) + 1) // 2
+            for s_obj, chunk in zip(secs, (questions[:half], questions[half:])):
+                for pos, q in enumerate(chunk, start=1):
+                    SectionItem.objects.get_or_create(
+                        section=s_obj,
+                        question=q,
+                        defaults={"position": pos},
+                    )
 
         for i, ch in enumerate(chapters[:10]):
             StudyMaterial.objects.get_or_create(

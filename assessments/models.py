@@ -148,6 +148,12 @@ class Exam(UuidPrimaryKeyModel):
             mode=mode,
         )
         self._freeze_paper(attempt)
+        if not attempt.paper.exists():
+            # Misconfigured exam (e.g. all sections empty) — raising here
+            # rolls the attempt back instead of burning attempt_no.
+            raise ValidationError(
+                {"exam": "This exam has no questions configured yet."}
+            )
         return attempt
 
     def _freeze_paper(self, attempt):

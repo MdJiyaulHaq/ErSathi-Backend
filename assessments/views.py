@@ -135,8 +135,13 @@ class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
             return Response(exc.message_dict, status=status.HTTP_400_BAD_REQUEST)
         data = {"slot": item.slot, "answered_at": item.answered_at}
         if is_correct is not None:
-            # tutor mode: immediate correctness feedback
+            # tutor mode: immediate correctness + reveal
             data["is_correct"] = is_correct
+            data["correct_option"] = (
+                item.question.options.filter(is_correct=True)
+                .values_list("id", flat=True)
+                .first()
+            )
         return Response(data)
 
     @action(detail=True, methods=["post"])
