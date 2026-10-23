@@ -94,6 +94,17 @@ class QuestionAdmin(ModelAdmin):
         "approve_detail",
         "reject_detail",
     ]
+    # Same workflow actions surfaced per-row in the changelist's
+    # 'more_horiz' dropdown. Guards stay in the handlers — buttons
+    # render on every row regardless of status.
+    actions_row = [
+        "submit_for_review_detail",
+        "approve_detail",
+        "reject_detail",
+    ]
+
+    class Media:
+        js = ("admin/js/reject-modal.js",)
 
     @admin.display(description="Question", ordering="text")
     def short_text(self, obj):
@@ -131,8 +142,7 @@ class QuestionAdmin(ModelAdmin):
         # Drafts are editable by the author; once submitted the author
         # can only watch the review — edits reopen via rejection.
         return (
-            obj.created_by_id == request.user.id
-            and obj.status == Question.Status.DRAFT
+            obj.created_by_id == request.user.id and obj.status == Question.Status.DRAFT
         )
 
     def has_delete_permission(self, request, obj=None):
@@ -151,9 +161,7 @@ class QuestionAdmin(ModelAdmin):
 
         class _RequestBoundForm(form_class):
             def clean(self):
-                from core.contribution_limits import (
-                    enforce_contribution_cap,
-                )
+                from core.contribution_limits import enforce_contribution_cap
 
                 cleaned = super().clean()
                 try:
@@ -172,9 +180,16 @@ class QuestionAdmin(ModelAdmin):
     # -- Detail actions (question form) -----------------------------
 
     def _back_to_change(self, object_id):
-        return redirect(
-            reverse("admin:questions_question_change", args=[object_id])
-        )
+        return redirect(reverse("admin:questions_question_change", args=[object_id]))
+
+    def _back(self, request, object_id):
+        """Return to wherever the action was triggered — changelist row
+        actions go back to the (filtered) list, detail actions back to
+        the form."""
+        referer = request.META.get("HTTP_REFERER", "")
+        if "/admin/" in referer:
+            return redirect(referer)
+        return self._back_to_change(object_id)
 
     @action(description="Submit for review", url_path="submit-for-review")
     def submit_for_review_detail(self, request, object_id):
@@ -190,10 +205,8 @@ class QuestionAdmin(ModelAdmin):
             question.submit_for_review()
             self.message_user(request, "Submitted for review.", messages.SUCCESS)
         except ValidationError as exc:
-            self.message_user(
-                request, "; ".join(exc.messages), messages.WARNING
-            )
-        return self._back_to_change(object_id)
+            self.message_user(request, "; ".join(exc.messages), messages.WARNING)
+        return self._back(request, object_id)
 
     @action(description="Approve and publish", url_path="approve")
     def approve_detail(self, request, object_id):
@@ -212,12 +225,19 @@ class QuestionAdmin(ModelAdmin):
             )
             self.message_user(request, "Question published.", messages.SUCCESS)
         except ValidationError as exc:
-            self.message_user(
-                request, "; ".join(exc.messages), messages.WARNING
-            )
-        return self._back_to_change(object_id)
+            self.message_user(request, "; ".join(exc.messages), messages.WARNING)
+        return self._back(request, object_id)
 
-    @action(description="Reject back to draft", url_path="reject")
+    @action(
+        description="Reject back to draft",
+        url_path="reject",
+        attrs={
+            "data-reject": "",
+            "data-field": "reject_comment",
+            "data-title": "Reject question",
+            "data-confirm": "Reject",
+        },
+    )
     def reject_detail(self, request, object_id):
         question = self.get_object(request, object_id)
         if not is_privileged(request.user):
@@ -242,14 +262,10 @@ class QuestionAdmin(ModelAdmin):
                     decision=QuestionReview.Decision.REJECTED,
                     comment=comment,
                 )
-                self.message_user(
-                    request, "Rejected back to draft.", messages.SUCCESS
-                )
+                self.message_user(request, "Rejected back to draft.", messages.SUCCESS)
             except ValidationError as exc:
-                self.message_user(
-                    request, "; ".join(exc.messages), messages.WARNING
-                )
-            return self._back_to_change(object_id)
+                self.message_user(request, "; ".join(exc.messages), messages.WARNING)
+            return self._back(request, object_id)
         # GET — same confirmation page the list action uses
         return render(
             request,

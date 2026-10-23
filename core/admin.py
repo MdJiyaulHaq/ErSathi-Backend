@@ -1,8 +1,11 @@
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.core.exceptions import ValidationError
-from django import forms
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from unfold.admin import ModelAdmin
+from unfold.decorators import action
 
 from core.permissions import is_privileged
 
@@ -23,9 +26,7 @@ class RoleApplicationAdminForm(forms.ModelForm):
         cleaned = super().clean()
         if not self.errors and self.instance.pk is None:
             try:
-                RoleApplication.check_eligible(
-                    cleaned["user"], cleaned["target_role"]
-                )
+                RoleApplication.check_eligible(cleaned["user"], cleaned["target_role"])
             except ValidationError as exc:
                 self.add_error(
                     "target_role",
@@ -149,7 +150,7 @@ class NotificationAdmin(admin.ModelAdmin):
 
 
 @admin.register(RoleApplication)
-class RoleApplicationAdmin(admin.ModelAdmin):
+class RoleApplicationAdmin(ModelAdmin):
     """Staff decision surface for role requests.
 
     Status is read-only on the form — all transitions go through the
@@ -182,6 +183,13 @@ class RoleApplicationAdmin(admin.ModelAdmin):
     raw_id_fields = ("user",)
     ordering = ("-created_at",)
     actions = ["approve_applications", "reject_applications"]
+    # Row + detail actions — one-click approve; reject opens the
+    # reason modal (data-* attrs) or the standalone page without JS.
+    actions_row = ["approve_detail", "reject_detail"]
+    actions_detail = ["approve_detail", "reject_detail"]
+
+    class Media:
+        js = ("admin/js/reject-modal.js",)
 
     def save_model(self, request, obj, form, change):
         if not change:
@@ -218,11 +226,7 @@ class RoleApplicationAdmin(admin.ModelAdmin):
         self.message_user(
             request,
             f"{moved} application(s) approved"
-            + (
-                f"; {skipped} skipped (already decided)."
-                if skipped
-                else "."
-            ),
+            + (f"; {skipped} skipped (already decided)." if skipped else "."),
             messages.SUCCESS if moved else messages.WARNING,
         )
 
@@ -267,10 +271,85 @@ class RoleApplicationAdmin(admin.ModelAdmin):
         self.message_user(
             request,
             f"{moved} application(s) rejected"
-            + (
-                f"; {skipped} skipped (already decided)."
-                if skipped
-                else "."
-            ),
+            + (f"; {skipped} skipped (already decided)." if skipped else "."),
             messages.SUCCESS if moved else messages.WARNING,
+        )
+
+    # -- Row/detail actions -----------------------------------------
+
+    def _back(self, request, object_id):
+        referer = request.META.get("HTTP_REFERER", "")
+        if "/admin/" in referer:
+            return redirect(referer)
+        return redirect(reverse("admin:core_roleapplication_change", args=[object_id]))
+
+    def _guard(self, request, obj):
+        """Shared gate for both detail actions — privileged staff only,
+        pending applications only. Returns True when the action may run."""
+        if not is_privileged(request.user):
+            self.message_user(
+                request,
+                "Only Administrators can decide role applications.",
+                messages.ERROR,
+            )
+            return False
+        if obj.status != RoleApplication.Status.PENDING:
+            self.message_user(
+                request,
+                "This application has already been decided.",
+                messages.WARNING,
+            )
+            return False
+        return True
+
+    @action(description="Approve", url_path="approve")
+    def approve_detail(self, request, object_id):
+        app = self.get_object(request, object_id)
+        if not self._guard(request, app):
+            return self._back(request, object_id)
+        try:
+            app.decide(request.user, approve=True)
+            self.message_user(request, "Application approved.", messages.SUCCESS)
+        except ValidationError as exc:
+            self.message_user(request, "; ".join(exc.messages), messages.WARNING)
+        return self._back(request, object_id)
+
+    @action(
+        description="Reject",
+        url_path="reject",
+        attrs={
+            "data-reject": "",
+            "data-field": "decision_note",
+            "data-title": "Reject application",
+            "data-confirm": "Reject",
+        },
+    )
+    def reject_detail(self, request, object_id):
+        app = self.get_object(request, object_id)
+        if not self._guard(request, app):
+            return self._back(request, object_id)
+        if request.method == "POST":
+            note = request.POST.get("decision_note", "").strip()
+            if not note:
+                self.message_user(
+                    request,
+                    "A rejection reason is required.",
+                    messages.ERROR,
+                )
+                return redirect(request.path)
+            try:
+                app.decide(request.user, approve=False, note=note)
+                self.message_user(request, "Application rejected.", messages.SUCCESS)
+            except ValidationError as exc:
+                self.message_user(request, "; ".join(exc.messages), messages.WARNING)
+            return self._back(request, object_id)
+        # GET — standalone reason form (no-JS fallback)
+        return render(
+            request,
+            "admin/core/roleapplication/reject_confirmation.html",
+            {
+                "title": "Reject application",
+                "applications": [app],
+                "action_name": "reject_detail",
+            },
         )
