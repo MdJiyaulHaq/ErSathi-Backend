@@ -4,14 +4,9 @@ from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
-
 from rest_framework.response import Response
 
-from core.permissions import (
-    IsOwnerOrStaff,
-    IsOwnerReadOnlyOrStaff,
-    is_privileged,
-)
+from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff, is_privileged
 from progress.models import (
     ChapterProgress,
     PracticeSession,
@@ -35,7 +30,7 @@ from .serializers import (
 class QuestionAttemptViewSet(viewsets.ModelViewSet):
     queryset = QuestionAttempt.objects.select_related(
         "user", "question", "selected_answer"
-    )
+    ).prefetch_related("question__options")
     serializer_class = QuestionAttemptSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -108,7 +103,9 @@ class ChapterProgressViewSet(viewsets.ReadOnlyModelViewSet):
     """Derived rollup — recomputed from attempts server-side on every
     practice answer. Clients can read but never write (would drift)."""
 
-    queryset = ChapterProgress.objects.select_related("user", "chapter")
+    queryset = ChapterProgress.objects.select_related(
+        "user", "chapter", "chapter__subject"
+    )
     serializer_class = ChapterProgressSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
@@ -196,9 +193,9 @@ class StudyGoalViewSet(viewsets.ModelViewSet):
 
         goal, created = StudyGoal.objects.get_or_create(
             user=request.user,
-            defaults={"daily_question_target": request.data.get(
-                "daily_question_target", 20
-            )},
+            defaults={
+                "daily_question_target": request.data.get("daily_question_target", 20)
+            },
         )
         if not created:
             for field in ("daily_question_target", "is_active"):

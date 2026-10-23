@@ -3,6 +3,7 @@ scripts/*
 
 # But DO track this one file:
 !scripts/deploy.sh
+!scripts/precommit-django-checks.sh
 
 # macOS
 .DS_Store

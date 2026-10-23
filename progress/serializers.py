@@ -17,9 +17,7 @@ class ChapterProgressSerializer(serializers.ModelSerializer):
     chapter_number = serializers.IntegerField(
         source="chapter.chapter_number", read_only=True
     )
-    subject_name = serializers.CharField(
-        source="chapter.subject.name", read_only=True
-    )
+    subject_name = serializers.CharField(source="chapter.subject.name", read_only=True)
 
     class Meta:
         model = ChapterProgress
@@ -61,7 +59,9 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         read_only_fields = ["user", "is_correct", "source", "answered_at"]
 
     def get_correct_option(self, obj):
-        option = obj.question.options.filter(is_correct=True).first()
+        # obj.question.options is prefetched — iterate the cached set
+        # rather than .filter(), which would re-query per row.
+        option = next((o for o in obj.question.options.all() if o.is_correct), None)
         return option.id if option else None
 
     def validate(self, data):

@@ -77,7 +77,7 @@ class PointViewSet(viewsets.ModelViewSet):
 
 
 class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = Leaderboard.objects.select_related("user")
+    queryset = Leaderboard.objects.select_related("user", "user__student_profile")
     serializer_class = LeaderboardSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
