@@ -11,6 +11,7 @@ from django.contrib import messages
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html, mark_safe
+from django.utils.http import url_has_allowed_host_and_scheme
 
 # Shared chip geometry — inline styles because arbitrary Tailwind
 # values (min-w-[80px]) aren't in Unfold's compiled CSS.
@@ -61,9 +62,16 @@ def modal_attrs(title, confirm, message, field=None):
 
 def back_to_referer(request, changelist_url_name, *args):
     """Return to wherever the action was triggered — the filtered
-    changelist for row clicks, the form for detail clicks."""
+    changelist for row clicks, the form for detail clicks.
+
+    Redirects to the referer only when it's a same-host admin URL —
+    a plain '/admin/' substring check would accept
+    https://evil.com/admin/ as a valid redirect target.
+    """
     referer = request.META.get("HTTP_REFERER", "")
-    if "/admin/" in referer:
+    if "/admin/" in referer and url_has_allowed_host_and_scheme(
+        referer, allowed_hosts={request.get_host()}
+    ):
         return redirect(referer)
     return redirect(reverse(changelist_url_name, args=args))
 
@@ -76,6 +84,11 @@ def toggle_field(admin_obj, request, object_id, field, value, msg, changelist_ur
     """
     obj = admin_obj.get_object(request, object_id)
     setattr(obj, field, value)
-    obj.save(update_fields=[field, "updated_at"])
+    # updated_at only when the model actually has it — hardcoding it
+    # crashes on models without the field (FieldError on save).
+    fields = [field]
+    if any(f.name == "updated_at" for f in obj._meta.fields):
+        fields.append("updated_at")
+    obj.save(update_fields=fields)
     messages.success(request, msg)
     return back_to_referer(request, changelist_url_name)
