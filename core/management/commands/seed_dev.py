@@ -890,16 +890,43 @@ class Command(BaseCommand):
                         defaults={"position": pos},
                     )
 
-        for i, ch in enumerate(chapters[:10]):
-            StudyMaterial.objects.get_or_create(
+        # Materials scope: chapter notes, program syllabus, video links —
+        # past papers / practice sets live in the Exams section instead.
+        for ch in chapters[:10]:
+            StudyMaterial.objects.update_or_create(
                 title=f"{ch.title} — Revision Notes",
                 defaults={
                     "description": "Condensed notes for quick revision.",
-                    "material_type": ["NOTE", "SYLLABUS", "PAST_PAPER", "PRACTICE_SET"][
-                        i % 4
-                    ],
+                    "material_type": "NOTE",
                     "chapter": ch,
-                    "file": f"materials/{ch.slug}.pdf",
+                    "file": f"study_materials/{ch.slug}-notes.pdf",
+                    "created_by": md,
+                },
+            )
+        if comp:
+            StudyMaterial.objects.get_or_create(
+                title="BE Computer Engineering — Full Syllabus",
+                defaults={
+                    "description": (
+                        "Complete IOE syllabus for the Computer "
+                        "Engineering program."
+                    ),
+                    "material_type": "SYLLABUS",
+                    "program": comp,
+                    "file": "study_materials/comp-syllabus.pdf",
+                    "created_by": md,
+                },
+            )
+        for ch in chapters[10:14]:
+            StudyMaterial.objects.get_or_create(
+                title=f"{ch.title} — Explained (Video)",
+                defaults={
+                    "description": (
+                        "Walkthrough video covering the chapter essentials."
+                    ),
+                    "material_type": "VIDEO",
+                    "chapter": ch,
+                    "external_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                     "created_by": md,
                 },
             )

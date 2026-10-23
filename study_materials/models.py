@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import FileExtensionValidator
 from django.db import models
 
@@ -9,6 +10,7 @@ class StudyMaterial(models.Model):
     class MaterialType(models.TextChoices):
         NOTE = "NOTE", "Note"
         SYLLABUS = "SYLLABUS", "Syllabus"
+        VIDEO = "VIDEO", "Video"
         PAST_PAPER = "PAST_PAPER", "Past Paper"
         PRACTICE_SET = "PRACTICE_SET", "Practice Set"
 
@@ -19,12 +21,25 @@ class StudyMaterial(models.Model):
         choices=MaterialType.choices,
         default=MaterialType.NOTE,
     )
-    # Subject is derivable via chapter.subject — the old duplicate FK
-    # could silently disagree with the chapter's subject.
+    # Chapter-scoped (notes, practice sets) OR program-scoped (stream
+    # syllabus) — exactly one should be set.
     chapter = models.ForeignKey(
-        Chapter, on_delete=models.CASCADE, related_name="materials"
+        Chapter,
+        on_delete=models.CASCADE,
+        related_name="materials",
+        null=True,
+        blank=True,
     )
+    program = models.ForeignKey(
+        "taxonomy.Program",
+        on_delete=models.CASCADE,
+        related_name="materials",
+        null=True,
+        blank=True,
+    )
+    # Hosted file OR external link (video embed, drive doc, …).
     file = models.FileField(
+        blank=True,
         upload_to="study_materials/",
         validators=[
             FileExtensionValidator(
@@ -53,6 +68,7 @@ class StudyMaterial(models.Model):
             )
         ],
     )
+    external_url = models.URLField(blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -63,6 +79,15 @@ class StudyMaterial(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
+
+    def clean(self):
+        errors = {}
+        if (self.chapter is None) == (self.program is None):
+            errors["chapter"] = "Attach exactly one of chapter or program."
+        if not self.file and not self.external_url:
+            errors["file"] = "Provide a file or an external URL."
+        if errors:
+            raise ValidationError(errors)
 
     def __str__(self):
         return f"{self.title} ({self.get_material_type_display()})"

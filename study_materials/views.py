@@ -10,11 +10,13 @@ from .serializers import StudyMaterialSerializer
 
 
 class StudyMaterialViewSet(viewsets.ModelViewSet):
-    queryset = StudyMaterial.objects.select_related("chapter", "created_by")
+    queryset = StudyMaterial.objects.select_related(
+        "chapter", "program", "created_by"
+    )
     serializer_class = StudyMaterialSerializer
     permission_classes = [permissions.IsAuthenticated, IsAcademicStaffOrReadOnly]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["title", "material_type", "chapter"]
+    filterset_fields = ["material_type", "chapter", "program", "is_active"]
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "updated_at"]
     pagination_class = PageNumberPagination
