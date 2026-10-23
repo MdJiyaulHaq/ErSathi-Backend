@@ -5,3 +5,7 @@ max-line-length = 88
 # project-wide so CI/pre-commit gate on real issues (imports, length,
 # naming, syntax). Re-enable incrementally if docstring culture lands.
 extend-ignore = D
+# Generated files — `exclude` doesn't apply when pre-commit passes
+# filenames explicitly, so silences live here instead of in `exclude`.
+per-file-ignores =
+    */migrations/*.py: E501, N806

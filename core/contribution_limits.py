@@ -2,7 +2,7 @@
 
 - Contributors (group member, application still pending)  → 10 contributions/day
 - Verified contributors (application approved)            → 20 contributions/day
-- Content managers                                        → 30 verifications (reviews)/day
+- Content managers                                        → 30 reviews/day
 - Administrators / superusers                             → unlimited
 
 "Contribution" = a created Question (draft). "Verification" = a
@@ -44,9 +44,7 @@ def _today():
 def contributions_today(user):
     from questions.models import Question
 
-    return Question.objects.filter(
-        created_by=user, created_at__date=_today()
-    ).count()
+    return Question.objects.filter(created_by=user, created_at__date=_today()).count()
 
 
 def reviews_today(user):
@@ -103,6 +101,4 @@ def enforce_contribution_cap(user):
 def enforce_review_cap(user):
     cap = review_cap(user)
     if cap is not None and reviews_today(user) >= cap:
-        raise ValidationError(
-            {"detail": f"Daily verification limit reached ({cap})."}
-        )
+        raise ValidationError({"detail": f"Daily verification limit reached ({cap})."})
