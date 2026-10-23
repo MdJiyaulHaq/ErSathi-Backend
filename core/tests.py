@@ -150,3 +150,46 @@ class TestNotifications:
         response = api.post("/api/v1/notifications/", {"message": "hack"})
         # POST to collection isn't routed to mark-read actions → 405
         assert response.status_code in (403, 405)
+
+
+class TestPurgeNotifications:
+    """Scheduled retention: old READ notifications are purged; unread
+    ones are always kept."""
+
+    def _old_read(self, user, days=100):
+        from django.utils import timezone
+        from datetime import timedelta
+
+        n = notify(user, message="old read")
+        Notification.objects.filter(pk=n.pk).update(
+            is_read=True,
+            created_at=timezone.now() - timedelta(days=days),
+        )
+        return n
+
+    def test_purges_old_read_keeps_recent_and_unread(self, user):
+        from django.core.management import call_command
+
+        old = self._old_read(user)
+        recent_read = notify(user, message="recent")
+        Notification.objects.filter(pk=recent_read.pk).update(is_read=True)
+        unread = notify(user, message="unread")
+        Notification.objects.filter(pk=unread.pk).update(
+            created_at=old.created_at
+        )
+
+        call_command("purge_notifications")
+        remaining = set(
+            Notification.objects.filter(user=user).values_list("id", flat=True)
+        )
+        assert old.id not in remaining
+        assert recent_read.id in remaining
+        assert unread.id in remaining  # unread survives regardless of age
+
+    def test_dry_run_deletes_nothing(self, user, capsys):
+        from django.core.management import call_command
+
+        self._old_read(user)
+        call_command("purge_notifications", "--dry-run")
+        assert Notification.objects.filter(user=user).count() == 1
+        assert "Would delete 1" in capsys.readouterr().out

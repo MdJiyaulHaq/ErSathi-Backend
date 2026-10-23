@@ -112,6 +112,14 @@ class StudentProfile(models.Model):
 
 
 class Notification(UuidPrimaryKeyModel):
+    """Per-user notification inbox — NOT an audit log.
+
+    User-facing events (badge earned, review decided, streak milestone,
+    staff announcement) with read state. Audit/ledger responsibilities
+    live elsewhere: QuestionReview (append-only review decisions),
+    Point (immutable points ledger), AttemptQuestion (frozen snapshots).
+    """
+
     class NotificationType(models.TextChoices):
         EXAM = "EXAM", "Exam"
         MATERIAL = "STUDY_MATERIAL", "Study Material"
@@ -135,6 +143,14 @@ class Notification(UuidPrimaryKeyModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            # Hot path: WHERE user=? AND is_read=? ORDER BY -created_at
+            # (inbox list + unread count).
+            models.Index(
+                fields=["user", "is_read", "-created_at"],
+                name="notification_inbox_idx",
+            ),
+        ]
 
     def __str__(self):
         snippet = self.message[:30] + ("..." if len(self.message) > 30 else "")
