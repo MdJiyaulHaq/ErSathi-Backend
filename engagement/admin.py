@@ -82,17 +82,44 @@ class FlaggedItemAdmin(ModelAdmin):
             self.message_user(request, "; ".join(exc.messages), messages.WARNING)
         return self._back(request)
 
-    @action(description="Mark reviewed", url_path="mark-reviewed")
+    @action(
+        description="Mark reviewed",
+        url_path="mark-reviewed",
+        attrs={
+            "data-modal": "",
+            "data-title": "Mark reviewed",
+            "data-confirm": "Review",
+            "data-message": "Move this flag to reviewed?",
+        },
+    )
     def mark_reviewed_detail(self, request, object_id):
         return self._transition(
             request, object_id, "mark_reviewed", "Marked as reviewed."
         )
 
-    @action(description="Resolve", url_path="resolve")
+    @action(
+        description="Resolve",
+        url_path="resolve",
+        attrs={
+            "data-modal": "",
+            "data-title": "Resolve flag",
+            "data-confirm": "Resolve",
+            "data-message": "Mark this flag resolved?",
+        },
+    )
     def resolve_detail(self, request, object_id):
         return self._transition(request, object_id, "resolve", "Flag resolved.")
 
-    @action(description="Dismiss", url_path="dismiss")
+    @action(
+        description="Dismiss",
+        url_path="dismiss",
+        attrs={
+            "data-modal": "",
+            "data-title": "Dismiss flag",
+            "data-confirm": "Dismiss",
+            "data-message": "Dismiss this flag as not actionable?",
+        },
+    )
     def dismiss_detail(self, request, object_id):
         return self._transition(request, object_id, "dismiss", "Flag dismissed.")
 
@@ -190,7 +217,16 @@ class CommentAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    @action(description="Hide (soft-delete)", url_path="hide")
+    @action(
+        description="Hide (soft-delete)",
+        url_path="hide",
+        attrs={
+            "data-modal": "",
+            "data-title": "Hide comment",
+            "data-confirm": "Hide",
+            "data-message": "This changes comment visibility for everyone.",
+        },
+    )
     def hide_detail(self, request, object_id):
         return toggle_field(
             self,
@@ -202,7 +238,16 @@ class CommentAdmin(ModelAdmin):
             "admin:engagement_comment_changelist",
         )
 
-    @action(description="Restore", url_path="restore")
+    @action(
+        description="Restore",
+        url_path="restore",
+        attrs={
+            "data-modal": "",
+            "data-title": "Restore comment",
+            "data-confirm": "Restore",
+            "data-message": "This changes comment visibility for everyone.",
+        },
+    )
     def restore_detail(self, request, object_id):
         return toggle_field(
             self,

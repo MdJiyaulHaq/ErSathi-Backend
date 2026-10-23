@@ -37,7 +37,16 @@ class StudyMaterialAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    @action(description="Activate", url_path="activate")
+    @action(
+        description="Activate",
+        url_path="activate",
+        attrs={
+            "data-modal": "",
+            "data-title": "Activate material",
+            "data-confirm": "Activate",
+            "data-message": "This changes whether students can see this material.",
+        },
+    )
     def activate_detail(self, request, object_id):
         return toggle_field(
             self,
@@ -49,7 +58,16 @@ class StudyMaterialAdmin(ModelAdmin):
             "admin:study_materials_studymaterial_changelist",
         )
 
-    @action(description="Deactivate", url_path="deactivate")
+    @action(
+        description="Deactivate",
+        url_path="deactivate",
+        attrs={
+            "data-modal": "",
+            "data-title": "Deactivate material",
+            "data-confirm": "Deactivate",
+            "data-message": "This changes whether students can see this material.",
+        },
+    )
     def deactivate_detail(self, request, object_id):
         return toggle_field(
             self,

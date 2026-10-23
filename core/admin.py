@@ -338,7 +338,16 @@ class RoleApplicationAdmin(ModelAdmin):
             return False
         return True
 
-    @action(description="Approve", url_path="approve")
+    @action(
+        description="Approve",
+        url_path="approve",
+        attrs={
+            "data-modal": "",
+            "data-title": "Approve application",
+            "data-confirm": "Approve",
+            "data-message": "Grant this role? The applicant is notified.",
+        },
+    )
     def approve_detail(self, request, object_id):
         app = self.get_object(request, object_id)
         if not self._guard(request, app):

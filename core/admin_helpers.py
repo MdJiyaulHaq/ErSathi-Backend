@@ -7,11 +7,12 @@ place — per-admin `row_actions` methods just describe WHICH chips a row
 gets, not how they're built.
 """
 
+from urllib.parse import urlsplit
+
 from django.contrib import messages
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.html import format_html, mark_safe
-from django.utils.http import url_has_allowed_host_and_scheme
 
 # Shared chip geometry — inline styles because arbitrary Tailwind
 # values (min-w-[80px]) aren't in Unfold's compiled CSS.
@@ -64,15 +65,15 @@ def back_to_referer(request, changelist_url_name, *args):
     """Return to wherever the action was triggered — the filtered
     changelist for row clicks, the form for detail clicks.
 
-    Redirects to the referer only when it's a same-host admin URL —
-    a plain '/admin/' substring check would accept
-    https://evil.com/admin/ as a valid redirect target.
+    The referer is only honored when it is same-host and under
+    /admin/ — a substring match would let an external URL containing
+    '/admin/' redirect the admin off-site.
     """
     referer = request.META.get("HTTP_REFERER", "")
-    if "/admin/" in referer and url_has_allowed_host_and_scheme(
-        referer, allowed_hosts={request.get_host()}
-    ):
-        return redirect(referer)
+    if referer:
+        parts = urlsplit(referer)
+        if parts.netloc == request.get_host() and parts.path.startswith("/admin/"):
+            return redirect(referer)
     return redirect(reverse(changelist_url_name, args=args))
 
 
@@ -80,15 +81,11 @@ def toggle_field(admin_obj, request, object_id, field, value, msg, changelist_ur
     """Flip a boolean field, message the admin, and return.
 
     Shared hide/restore and activate/deactivate pattern — the calling
-    admin supplies the field and target state.
+    admin supplies the field and target state. The model must have an
+    ``updated_at`` field (standard project mixin).
     """
     obj = admin_obj.get_object(request, object_id)
     setattr(obj, field, value)
-    # updated_at only when the model actually has it — hardcoding it
-    # crashes on models without the field (FieldError on save).
-    fields = [field]
-    if any(f.name == "updated_at" for f in obj._meta.fields):
-        fields.append("updated_at")
-    obj.save(update_fields=fields)
+    obj.save(update_fields=[field, "updated_at"])
     messages.success(request, msg)
     return back_to_referer(request, changelist_url_name)

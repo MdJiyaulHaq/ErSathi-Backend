@@ -237,7 +237,16 @@ class QuestionAdmin(ModelAdmin):
         the form."""
         return back_to_referer(request, "admin:questions_question_change", object_id)
 
-    @action(description="Submit for review", url_path="submit-for-review")
+    @action(
+        description="Submit for review",
+        url_path="submit-for-review",
+        attrs={
+            "data-modal": "",
+            "data-title": "Submit for review",
+            "data-confirm": "Submit",
+            "data-message": "Send this question for review?",
+        },
+    )
     def submit_for_review_detail(self, request, object_id):
         question = self.get_object(request, object_id)
         if not is_privileged(request.user) and (
@@ -254,7 +263,16 @@ class QuestionAdmin(ModelAdmin):
             self.message_user(request, "; ".join(exc.messages), messages.WARNING)
         return self._back(request, object_id)
 
-    @action(description="Approve and publish", url_path="approve")
+    @action(
+        description="Approve and publish",
+        url_path="approve",
+        attrs={
+            "data-modal": "",
+            "data-title": "Approve question",
+            "data-confirm": "Approve",
+            "data-message": "Publish this question?",
+        },
+    )
     def approve_detail(self, request, object_id):
         question = self.get_object(request, object_id)
         if not is_privileged(request.user):
