@@ -1,7 +1,10 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
-from django.shortcuts import render
+from django.shortcuts import redirect, render
+from django.urls import reverse
+from unfold.admin import ModelAdmin, TabularInline
+from unfold.decorators import action
 
 from core.permissions import is_privileged
 
@@ -29,13 +32,13 @@ class AnswerOptionInlineFormSet(BaseInlineFormSet):
             )
 
 
-class AnswerOptionInline(admin.TabularInline):
+class AnswerOptionInline(TabularInline):
     model = AnswerOption
     extra = 4
     formset = AnswerOptionInlineFormSet
 
 
-class QuestionReviewInline(admin.TabularInline):
+class QuestionReviewInline(TabularInline):
     model = QuestionReview
     extra = 0
     can_delete = False
@@ -47,7 +50,7 @@ class QuestionReviewInline(admin.TabularInline):
 
 
 @admin.register(Question)
-class QuestionAdmin(admin.ModelAdmin):
+class QuestionAdmin(ModelAdmin):
     """Question-bank administration for Content Managers and
     Contributors.
 
@@ -82,6 +85,15 @@ class QuestionAdmin(admin.ModelAdmin):
     ]
     list_select_related = ("chapter", "chapter__subject", "created_by")
     actions = ["submit_for_review", "approve_gate", "reject_gate"]
+    # Unfold detail actions — same workflow gates as the list actions,
+    # reachable from the question form itself. Guarded inside the
+    # handlers: unfold passes object_id (not obj) to permission hooks,
+    # and our has_*_permission signatures take the model instance.
+    actions_detail = [
+        "submit_for_review_detail",
+        "approve_detail",
+        "reject_detail",
+    ]
 
     @admin.display(description="Question", ordering="text")
     def short_text(self, obj):
@@ -133,6 +145,94 @@ class QuestionAdmin(admin.ModelAdmin):
         if not change:
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
+
+    # -- Detail actions (question form) -----------------------------
+
+    def _back_to_change(self, object_id):
+        return redirect(
+            reverse("admin:questions_question_change", args=[object_id])
+        )
+
+    @action(description="Submit for review", url_path="submit-for-review")
+    def submit_for_review_detail(self, request, object_id):
+        question = self.get_object(request, object_id)
+        if not is_privileged(request.user) and (
+            question.created_by_id != request.user.id
+        ):
+            self.message_user(
+                request, "You can only submit your own drafts.", messages.ERROR
+            )
+            return self._back_to_change(object_id)
+        try:
+            question.submit_for_review()
+            self.message_user(request, "Submitted for review.", messages.SUCCESS)
+        except ValidationError as exc:
+            self.message_user(
+                request, "; ".join(exc.messages), messages.WARNING
+            )
+        return self._back_to_change(object_id)
+
+    @action(description="Approve and publish", url_path="approve")
+    def approve_detail(self, request, object_id):
+        question = self.get_object(request, object_id)
+        if not is_privileged(request.user):
+            self.message_user(
+                request,
+                "Only Content Managers can record review decisions.",
+                messages.ERROR,
+            )
+            return self._back_to_change(object_id)
+        try:
+            question.record_review(
+                reviewer=request.user,
+                decision=QuestionReview.Decision.APPROVED,
+            )
+            self.message_user(request, "Question published.", messages.SUCCESS)
+        except ValidationError as exc:
+            self.message_user(
+                request, "; ".join(exc.messages), messages.WARNING
+            )
+        return self._back_to_change(object_id)
+
+    @action(description="Reject back to draft", url_path="reject")
+    def reject_detail(self, request, object_id):
+        question = self.get_object(request, object_id)
+        if not is_privileged(request.user):
+            self.message_user(
+                request,
+                "Only Content Managers can record review decisions.",
+                messages.ERROR,
+            )
+            return self._back_to_change(object_id)
+        if request.method == "POST":
+            comment = request.POST.get("reject_comment", "").strip()
+            if not comment:
+                self.message_user(
+                    request,
+                    "A comment is required when rejecting.",
+                    messages.ERROR,
+                )
+                return redirect(request.path)
+            try:
+                question.record_review(
+                    reviewer=request.user,
+                    decision=QuestionReview.Decision.REJECTED,
+                    comment=comment,
+                )
+                self.message_user(
+                    request, "Rejected back to draft.", messages.SUCCESS
+                )
+            except ValidationError as exc:
+                self.message_user(
+                    request, "; ".join(exc.messages), messages.WARNING
+                )
+            return self._back_to_change(object_id)
+        # GET — same confirmation page the list action uses
+        return render(
+            request,
+            "admin/questions/question/reject_confirmation.html",
+            context={"questions": [question], "action_name": "reject_detail"},
+        )
 
     # -- Workflow actions -------------------------------------------
 

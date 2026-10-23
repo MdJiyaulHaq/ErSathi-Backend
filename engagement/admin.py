@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.urls import NoReverseMatch, reverse
+from django.utils.html import format_html
 
 from .models import (
     BookmarkedItem,
@@ -39,8 +41,7 @@ class FlaggedItemAdmin(admin.ModelAdmin):
 
     list_display = [
         "user",
-        "content_type",
-        "object_id",
+        "target",
         "reason",
         "status",
         "created_at",
@@ -50,7 +51,22 @@ class FlaggedItemAdmin(admin.ModelAdmin):
     search_fields = ["user__username", "detail"]
     list_select_related = ("user", "content_type", "resolved_by")
     list_editable = ["status"]
-    readonly_fields = ["created_at", "resolved_at"]
+    readonly_fields = ["target", "created_at", "resolved_at"]
+
+    @admin.display(description="Flagged content", ordering="content_type")
+    def target(self, obj):
+        """One-click hop to the flagged object's change page."""
+        target = obj.content_object
+        if target is None:
+            return f"{obj.content_type} #{obj.object_id} (deleted)"
+        try:
+            url = reverse(
+                f"admin:{target._meta.app_label}_{target._meta.model_name}_change",
+                args=[target.pk],
+            )
+        except NoReverseMatch:
+            return str(target)
+        return format_html('<a href="{}">{}</a>', url, target)
 
 
 @admin.register(BookmarkedItem)
