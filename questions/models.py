@@ -182,6 +182,9 @@ class Question(models.Model):
         Single gate: approve publishes, reject returns to draft.
         Guards: reviewer != author, rejections require a comment.
         """
+        from core.contribution_limits import enforce_review_cap
+
+        enforce_review_cap(reviewer)
         if reviewer == self.created_by:
             raise ValidationError(
                 {"reviewer": _("The author cannot review their own question.")}

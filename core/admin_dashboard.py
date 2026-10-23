@@ -22,6 +22,7 @@ from django.db.models import Count, Q
 from django.urls import reverse_lazy
 from django.utils import timezone
 
+from core.models import RoleApplication
 from core.permissions import is_privileged
 
 # How many activity rows to surface on the home page.
@@ -127,6 +128,9 @@ def _staff_sections(user):
     open_flags = FlaggedItem.objects.filter(
         status=FlaggedItem.Status.OPEN
     ).count()
+    pending_apps = RoleApplication.objects.filter(
+        status=RoleApplication.Status.PENDING
+    ).count()
 
     return [
         {
@@ -152,6 +156,15 @@ def _staff_sections(user):
                     link("questions.view_questionreview",
                          "admin:questions_questionreview_changelist",
                          "?decision__exact=rejected"),
+                ),
+                _metric(
+                    "Role applications",
+                    pending_apps,
+                    "how_to_reg",
+                    link("core.view_roleapplication",
+                         "admin:core_roleapplication_changelist",
+                         "?status__exact=pending"),
+                    accent=pending_apps > 0,
                 ),
             ],
         },

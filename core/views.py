@@ -6,12 +6,34 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
+from rest_framework.mixins import CreateModelMixin, ListModelMixin
+from rest_framework.viewsets import (
+    GenericViewSet,
+    ModelViewSet,
+    ReadOnlyModelViewSet,
+)
 
-from core.models import Notification, StudentProfile
-from core.serializers import NotificationSerializer, StudentProfileSerializer
+from core.contribution_limits import (
+    contribution_cap,
+    contributions_today,
+    is_verified_contributor,
+    review_cap,
+    reviews_today,
+)
+from core.models import Notification, RoleApplication, StudentProfile
+from core.serializers import (
+    NotificationSerializer,
+    RoleApplicationSerializer,
+    StudentProfileSerializer,
+)
 
-from .permissions import IsOwnerOrStaff, is_privileged
+from .permissions import (
+    CONTENT_MANAGER_GROUP,
+    IsOwnerOrStaff,
+    is_contributor,
+    is_privileged,
+    user_in_groups,
+)
 
 
 # Create your views here.
@@ -137,3 +159,43 @@ class NotificationViewSet(ReadOnlyModelViewSet):
     def unread_count(self, request):
         count = self.get_queryset().filter(is_read=False).count()
         return Response({"unread": count})
+
+
+class RoleApplicationViewSet(
+    CreateModelMixin, ListModelMixin, GenericViewSet
+):
+    """Role requests — students/contributors apply; staff decide in admin.
+
+    GET /role-applications/          → own application history
+    POST /role-applications/         → {target_role, motivation}
+    GET /role-applications/me/       → role + daily-usage summary for the
+                                       settings page's contributor card
+    """
+
+    serializer_class = RoleApplicationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        return RoleApplication.objects.filter(
+            user=self.request.user
+        ).select_related("decided_by")
+
+    @action(detail=False, methods=["get"])
+    def me(self, request):
+        user = request.user
+        return Response(
+            {
+                "applications": self.get_serializer(
+                    self.get_queryset(), many=True
+                ).data,
+                "is_contributor": is_contributor(user),
+                "is_verified_contributor": is_verified_contributor(user),
+                "is_content_manager": user_in_groups(
+                    user, CONTENT_MANAGER_GROUP
+                ),
+                "contributions_today": contributions_today(user),
+                "contribution_cap": contribution_cap(user),
+                "reviews_today": reviews_today(user),
+                "review_cap": review_cap(user),
+            }
+        )

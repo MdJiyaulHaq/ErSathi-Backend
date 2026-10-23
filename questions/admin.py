@@ -141,6 +141,29 @@ class QuestionAdmin(ModelAdmin):
             request, obj
         )
 
+    def get_form(self, request, obj=None, **kwargs):
+        # Bind the request user so the daily contribution cap surfaces as
+        # a form error — a raise in save_model would 500 instead.
+        form_class = super().get_form(request, obj, **kwargs)
+        if obj is not None:
+            return form_class
+        request_user = request.user
+
+        class _RequestBoundForm(form_class):
+            def clean(self):
+                from core.contribution_limits import (
+                    enforce_contribution_cap,
+                )
+
+                cleaned = super().clean()
+                try:
+                    enforce_contribution_cap(request_user)
+                except ValidationError as exc:
+                    self.add_error(None, exc)
+                return cleaned
+
+        return _RequestBoundForm
+
     def save_model(self, request, obj, form, change):
         if not change:
             obj.created_by = request.user

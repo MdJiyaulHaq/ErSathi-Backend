@@ -2,6 +2,7 @@ import re
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from djoser.serializers import UserSerializer as DjoserUserSerializer
 from rest_framework import serializers
@@ -9,7 +10,7 @@ from rest_framework_simplejwt.serializers import (
     TokenObtainPairSerializer as JwtObtainPairSerializer,
 )
 
-from .models import Notification, StudentProfile
+from .models import Notification, RoleApplication, StudentProfile
 
 #: Window after soft-delete during which signing back in restores
 #: the account untouched. Past it, the purge job may anonymize.
@@ -127,3 +128,52 @@ class StudentProfileSerializer(serializers.ModelSerializer):
             "date_of_birth",
             "avatar",
         ]
+
+
+class RoleApplicationSerializer(serializers.ModelSerializer):
+    """Role request payload — creation routes through
+    ``RoleApplication.apply()`` so the instant-grant rules live on the
+    model (shared with the admin's on-behalf creation path).
+
+    Decisions are staff-only and go through the admin — this serializer
+    never writes status/decision fields.
+    """
+
+    decided_by_name = serializers.CharField(
+        source="decided_by.username", read_only=True, default=""
+    )
+
+    class Meta:
+        model = RoleApplication
+        fields = [
+            "id",
+            "target_role",
+            "motivation",
+            "status",
+            "decision_note",
+            "decided_by_name",
+            "decided_at",
+            "created_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "decision_note",
+            "decided_by_name",
+            "decided_at",
+            "created_at",
+        ]
+
+    def create(self, validated_data):
+        try:
+            return RoleApplication.apply(
+                user=self.context["request"].user,
+                target_role=validated_data["target_role"],
+                motivation=validated_data.get("motivation", ""),
+            )
+        except DjangoValidationError as exc:
+            # apply() raises Django's ValidationError (admin/call-site
+            # neutral) — re-raise as DRF's so the API returns 400.
+            raise serializers.ValidationError(
+                getattr(exc, "message_dict", {"detail": exc.messages})
+            )

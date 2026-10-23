@@ -1,0 +1,38 @@
+{% extends "admin/base_site.html" %}
+{% load i18n l10n %}
+
+{% block title %}Reject applications{% endblock %}
+
+{% block content %}
+<div id="content-main">
+  <form method="post">
+    {% csrf_token %}
+
+    <p>Reject the following {{ applications|length }} application(s)?
+    The applicant will see your reason in their notification.</p>
+
+    <ul>
+      {% for app in applications %}
+        <li>{{ app }}</li>
+        <input type="hidden" name="_selected_action"
+               value="{{ app.pk|unlocalize }}">
+      {% endfor %}
+    </ul>
+
+    <p>
+      <label for="decision_note"><strong>Rejection reason</strong>
+        (required — shown to the applicant):</label><br>
+      <textarea id="decision_note" name="decision_note"
+                rows="4" cols="70" required></textarea>
+    </p>
+
+    <input type="hidden" name="action" value="{{ action_name }}">
+    <input type="hidden" name="post" value="yes">
+
+    <div class="submit-row">
+      <input type="submit" class="default" value="Reject">
+      <a href="../" class="button cancel-link">Cancel</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

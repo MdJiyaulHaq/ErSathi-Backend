@@ -12,6 +12,9 @@ router.register(
 router.register(
     "notifications", views.NotificationViewSet, basename="notification"
 )
+router.register(
+    "role-applications", views.RoleApplicationViewSet, basename="role-application"
+)
 
 urlpatterns = [
     path("", include(router.urls)),

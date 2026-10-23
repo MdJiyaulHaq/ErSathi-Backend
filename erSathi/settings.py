@@ -558,6 +558,7 @@ UNFOLD = {
                     {"title": "Users", "icon": "groups", "link": reverse_lazy("admin:core_user_changelist")},
                     {"title": "Student profiles", "icon": "id_card", "link": reverse_lazy("admin:core_studentprofile_changelist")},
                     {"title": "Notifications", "icon": "notifications", "link": reverse_lazy("admin:core_notification_changelist")},
+                    {"title": "Role applications", "icon": "how_to_reg", "link": reverse_lazy("admin:core_roleapplication_changelist")},
                     {"title": "Groups", "icon": "admin_panel_settings", "link": reverse_lazy("admin:auth_group_changelist")},
                 ],
             },

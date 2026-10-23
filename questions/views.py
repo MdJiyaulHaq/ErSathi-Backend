@@ -2,7 +2,7 @@ import random
 
 from django.core.exceptions import ValidationError
 from django_filters.rest_framework import DjangoFilterBackend
-from rest_framework import permissions, status, viewsets
+from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
@@ -127,6 +127,20 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
     # Note: created_by is assigned inside QuestionCreateSerializer.create()
     # from request context — do NOT also pass it via perform_create.
+
+    def perform_create(self, serializer):
+        # Daily contribution cap by role tier (10 unverified / 20 verified;
+        # staff unlimited). The limits module raises Django's
+        # ValidationError — translate so the API returns 400, not 500.
+        from core.contribution_limits import enforce_contribution_cap
+
+        try:
+            enforce_contribution_cap(self.request.user)
+        except ValidationError as exc:
+            raise serializers.ValidationError(
+                getattr(exc, "message_dict", {"detail": exc.messages})
+            )
+        serializer.save()
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

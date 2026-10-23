@@ -1,7 +1,37 @@
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.core.exceptions import ValidationError
+from django import forms
+from django.shortcuts import render
 
-from .models import Notification, StudentProfile, User
+from core.permissions import is_privileged
+
+from .models import Notification, RoleApplication, StudentProfile, User
+
+
+class RoleApplicationAdminForm(forms.ModelForm):
+    """Runs the same eligibility checks apply() enforces — so an
+    ineligible on-behalf creation (staff user, already a contributor,
+    non-contributor → CM, duplicate pending) surfaces as a form error
+    rather than a 500 inside save_model."""
+
+    class Meta:
+        model = RoleApplication
+        fields = ("user", "target_role", "motivation")
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.errors and self.instance.pk is None:
+            try:
+                RoleApplication.check_eligible(
+                    cleaned["user"], cleaned["target_role"]
+                )
+            except ValidationError as exc:
+                self.add_error(
+                    "target_role",
+                    getattr(exc, "message_dict", exc.messages),
+                )
+        return cleaned
 
 
 # Define custom UserAdmin
@@ -116,3 +146,131 @@ class NotificationAdmin(admin.ModelAdmin):
 # Register the User model with the custom UserAdmin
 
 # StudentProfile and Notification are registered via @admin.register above
+
+
+@admin.register(RoleApplication)
+class RoleApplicationAdmin(admin.ModelAdmin):
+    """Staff decision surface for role requests.
+
+    Status is read-only on the form — all transitions go through the
+    batch actions so ``RoleApplication.decide()`` stays the single
+    source of truth for group grants/revocations and the user
+    notification. Admins may also create an application for a user
+    directly (the 'make them X' path) — creation routes through
+    ``RoleApplication.apply()`` so the instant contributor grant
+    fires identically to the API.
+    """
+
+    form = RoleApplicationAdminForm
+    list_display = (
+        "user",
+        "target_role",
+        "status",
+        "decided_by",
+        "created_at",
+    )
+    list_filter = ("status", "target_role", "created_at")
+    search_fields = ("user__username", "user__email", "motivation")
+    list_select_related = ("user", "decided_by")
+    readonly_fields = (
+        "status",
+        "decided_by",
+        "decided_at",
+        "created_at",
+        "updated_at",
+    )
+    raw_id_fields = ("user",)
+    ordering = ("-created_at",)
+    actions = ["approve_applications", "reject_applications"]
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            app = RoleApplication.apply(
+                user=obj.user,
+                target_role=obj.target_role,
+                motivation=obj.motivation,
+            )
+            # Point the admin's post-save redirect at the real row —
+            # apply() created a separate instance.
+            obj.pk = app.pk
+            return
+        super().save_model(request, obj, form, change)
+
+    @admin.action(
+        description="Approve selected applications",
+        permissions=["change"],
+    )
+    def approve_applications(self, request, queryset):
+        if not is_privileged(request.user):
+            self.message_user(
+                request,
+                "Only Administrators can decide role applications.",
+                messages.ERROR,
+            )
+            return
+        moved = skipped = 0
+        for app in queryset:
+            try:
+                app.decide(request.user, approve=True)
+                moved += 1
+            except ValidationError:
+                skipped += 1
+        self.message_user(
+            request,
+            f"{moved} application(s) approved"
+            + (
+                f"; {skipped} skipped (already decided)."
+                if skipped
+                else "."
+            ),
+            messages.SUCCESS if moved else messages.WARNING,
+        )
+
+    @admin.action(
+        description="Reject selected applications",
+        permissions=["change"],
+    )
+    def reject_applications(self, request, queryset):
+        if not is_privileged(request.user):
+            self.message_user(
+                request,
+                "Only Administrators can decide role applications.",
+                messages.ERROR,
+            )
+            return
+        if "post" not in request.POST:
+            # Intermediate page — collect the required reason.
+            return render(
+                request,
+                "admin/core/roleapplication/reject_confirmation.html",
+                {
+                    "title": "Reject applications",
+                    "applications": queryset,
+                    "action_name": "reject_applications",
+                },
+            )
+        note = request.POST.get("decision_note", "").strip()
+        if not note:
+            self.message_user(
+                request,
+                "A rejection reason is required.",
+                messages.ERROR,
+            )
+            return
+        moved = skipped = 0
+        for app in queryset:
+            try:
+                app.decide(request.user, approve=False, note=note)
+                moved += 1
+            except ValidationError:
+                skipped += 1
+        self.message_user(
+            request,
+            f"{moved} application(s) rejected"
+            + (
+                f"; {skipped} skipped (already decided)."
+                if skipped
+                else "."
+            ),
+            messages.SUCCESS if moved else messages.WARNING,
+        )

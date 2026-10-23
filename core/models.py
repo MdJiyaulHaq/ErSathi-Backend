@@ -1,7 +1,9 @@
 from django.conf import settings
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, Group
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from django.db import models
+from django.db import models, transaction
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.mixins import UuidPrimaryKeyModel
@@ -164,3 +166,268 @@ class Notification(UuidPrimaryKeyModel):
     def __str__(self):
         snippet = self.message[:30] + ("..." if len(self.message) > 30 else "")
         return f"{self.user.email} | {snippet}"
+
+
+class RoleApplication(UuidPrimaryKeyModel):
+    """Role request path: student→contributor, contributor→content manager.
+
+    Contributor applications grant the group instantly (unverified tier —
+    tighter daily contribution cap); staff approval verifies them to the
+    higher cap. Content-manager applications grant nothing until approved.
+    Rejection of a contributor application revokes the instant grant.
+
+    All creation goes through ``RoleApplication.apply()``; all decisions go
+    through ``decide()`` — those two methods are the single source of truth
+    for the side effects (group grant, is_staff, notification).
+    """
+
+    class TargetRole(models.TextChoices):
+        CONTRIBUTOR = "contributor", _("Contributor")
+        CONTENT_MANAGER = "content_manager", _("Content Manager")
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        APPROVED = "approved", _("Approved")
+        REJECTED = "rejected", _("Rejected")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="role_applications",
+    )
+    target_role = models.CharField(
+        max_length=20, choices=TargetRole.choices
+    )
+    motivation = models.TextField(blank=True)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="role_decisions",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(
+        blank=True,
+        help_text=_("Staff-visible reason — required on rejection."),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            # Pending queue + one-pending-per-(user,target) lookups.
+            models.Index(
+                fields=["user", "target_role", "status"],
+                name="role_app_user_target_idx",
+            ),
+        ]
+
+    def __str__(self):
+        return (
+            f"{self.user} → {self.get_target_role_display()} "
+            f"({self.get_status_display()})"
+        )
+
+    # ------------------------------------------------------------------
+    # Creation
+    # ------------------------------------------------------------------
+    @classmethod
+    def check_eligible(cls, user, target_role):
+        """Raise ValidationError unless ``user`` may apply for the role.
+
+        Pure validation — the admin add-form calls this in clean() so
+        ineligible combos surface as form errors, while apply() enforces
+        the same rule at creation.
+        """
+        from core.permissions import (
+            CONTENT_MANAGER_GROUP,
+            CONTRIBUTOR_GROUP,
+            is_privileged,
+            user_in_groups,
+        )
+
+        if is_privileged(user):
+            raise ValidationError(
+                {"target_role": "Staff don't need to apply for roles."}
+            )
+        if target_role == cls.TargetRole.CONTRIBUTOR:
+            if user_in_groups(user, CONTRIBUTOR_GROUP):
+                raise ValidationError(
+                    {"target_role": "You are already a contributor."}
+                )
+        elif target_role == cls.TargetRole.CONTENT_MANAGER:
+            if user_in_groups(user, CONTENT_MANAGER_GROUP):
+                raise ValidationError(
+                    {"target_role": "You are already a content manager."}
+                )
+            if not cls.objects.filter(
+                user=user,
+                target_role=cls.TargetRole.CONTRIBUTOR,
+                status=cls.Status.APPROVED,
+            ).exists():
+                raise ValidationError(
+                    {
+                        "target_role": (
+                            "Only verified contributors may request the "
+                            "Content Manager role."
+                        )
+                    }
+                )
+        else:
+            raise ValidationError({"target_role": "Unknown target role."})
+
+        if cls.objects.filter(
+            user=user,
+            target_role=target_role,
+            status=cls.Status.PENDING,
+        ).exists():
+            raise ValidationError(
+                {
+                    "target_role": (
+                        "You already have a pending application for "
+                        "this role."
+                    )
+                }
+            )
+
+    @classmethod
+    def apply(cls, user, target_role, motivation=""):
+        """Create an application and apply instant side effects.
+
+        Single creation entry point — the API serializer and the admin
+        save_model both call this so the rules live in exactly one place.
+        """
+        cls.check_eligible(user, target_role)
+        app = cls.objects.create(
+            user=user,
+            target_role=target_role,
+            motivation=motivation or "",
+        )
+
+        # Instant limited grant for contributor applications — staff
+        # approval later verifies them (see decide()). CM apps grant
+        # nothing until approved.
+        if target_role == cls.TargetRole.CONTRIBUTOR:
+            app._grant_contributor()
+        return app
+
+    # ------------------------------------------------------------------
+    # Decision
+    # ------------------------------------------------------------------
+    def decide(self, decided_by, approve, note=""):
+        """Transition pending → approved/rejected with side effects.
+
+        Approve: contributor → verified tier (group already held); content
+        manager → group + is_staff grant.
+        Reject: contributor → instant grant revoked; note is required so
+        the applicant knows why.
+        """
+        if not approve and not note.strip():
+            raise ValidationError(
+                "A decision reason is required when rejecting."
+            )
+
+        # Lock the row — two admins deciding simultaneously must not
+        # overwrite each other (second caller sees the fresh status).
+        with transaction.atomic():
+            locked = type(self).objects.select_for_update().get(pk=self.pk)
+            if locked.status != self.Status.PENDING:
+                raise ValidationError(
+                    "This application has already been decided."
+                )
+            self._decide_locked(decided_by, approve, note)
+
+    def _decide_locked(self, decided_by, approve, note):
+        """The decision body — call only under decide()'s row lock."""
+        if approve:
+            self.status = self.Status.APPROVED
+            if self.target_role == self.TargetRole.CONTRIBUTOR:
+                # Verification — group was granted at apply time; re-issue
+                # idempotently so a manually-revoked grant heals.
+                self._grant_contributor()
+            else:
+                self._grant_content_manager()
+        else:
+            self.status = self.Status.REJECTED
+            if self.target_role == self.TargetRole.CONTRIBUTOR:
+                self._revoke_contributor()
+
+        self.decided_by = decided_by
+        self.decided_at = timezone.now()
+        self.decision_note = note
+        self.save(
+            update_fields=[
+                "status",
+                "decided_by",
+                "decided_at",
+                "decision_note",
+                "updated_at",
+            ]
+        )
+        self._notify_decision()
+        return self
+
+    # ------------------------------------------------------------------
+    # Side effects
+    # ------------------------------------------------------------------
+    def _grant_contributor(self):
+        from core.permissions import CONTRIBUTOR_GROUP
+
+        group, _ = Group.objects.get_or_create(name=CONTRIBUTOR_GROUP)
+        self.user.groups.add(group)
+        if not self.user.is_staff:
+            # Contributors need is_staff to enter /admin/ — they still
+            # carry minimal perms via the group.
+            self.user.is_staff = True
+            self.user.save(update_fields=["is_staff"])
+
+    def _grant_content_manager(self):
+        from core.permissions import CONTENT_MANAGER_GROUP
+
+        group, _ = Group.objects.get_or_create(name=CONTENT_MANAGER_GROUP)
+        self.user.groups.add(group)
+        if not self.user.is_staff:
+            self.user.is_staff = True
+            self.user.save(update_fields=["is_staff"])
+
+    def _revoke_contributor(self):
+        from core.permissions import CONTRIBUTOR_GROUP
+
+        group = Group.objects.filter(name=CONTRIBUTOR_GROUP).first()
+        if group:
+            self.user.groups.remove(group)
+        # Drop is_staff only when the revoked role was the user's sole
+        # reason for admin access (no other groups, not privileged).
+        if self.user.is_staff and not self.user.groups.exists():
+            self.user.is_staff = False
+            self.user.save(update_fields=["is_staff"])
+
+    def _notify_decision(self):
+        role_label = self.get_target_role_display()
+        if self.status == self.Status.APPROVED:
+            message = (
+                f"Your {role_label} application was approved."
+                + (
+                    " You are now a verified contributor."
+                    if self.target_role == self.TargetRole.CONTRIBUTOR
+                    else ""
+                )
+            )
+        else:
+            message = (
+                f"Your {role_label} application was declined. "
+                f"Reason: {self.decision_note}"
+            )
+        Notification.objects.create(
+            user=self.user,
+            type=Notification.NotificationType.SYSTEM,
+            message=message,
+        )
