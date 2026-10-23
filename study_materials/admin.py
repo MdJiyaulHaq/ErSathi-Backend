@@ -1,11 +1,11 @@
 # ersathi-backend/study_materials/admin.py
 
-from django.contrib import admin, messages
-from django.shortcuts import redirect
+from django.contrib import admin
 from django.urls import reverse
-from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import action
+
+from core.admin_helpers import action_chip, modal_attrs, toggle_field
 
 from .models import StudyMaterial
 
@@ -37,42 +37,44 @@ class StudyMaterialAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    def _toggle(self, request, object_id, active, msg):
-        obj = self.get_object(request, object_id)
-        obj.is_active = active
-        obj.save(update_fields=["is_active", "updated_at"])
-        self.message_user(request, msg, messages.SUCCESS)
-        referer = request.META.get("HTTP_REFERER", "")
-        return redirect(
-            referer
-            if "/admin/" in referer
-            else "admin:study_materials_studymaterial_changelist"
-        )
-
     @action(description="Activate", url_path="activate")
     def activate_detail(self, request, object_id):
-        return self._toggle(request, object_id, True, "Material activated.")
+        return toggle_field(
+            self,
+            request,
+            object_id,
+            "is_active",
+            True,
+            "Material activated.",
+            "admin:study_materials_studymaterial_changelist",
+        )
 
     @action(description="Deactivate", url_path="deactivate")
     def deactivate_detail(self, request, object_id):
-        return self._toggle(request, object_id, False, "Material deactivated.")
+        return toggle_field(
+            self,
+            request,
+            object_id,
+            "is_active",
+            False,
+            "Material deactivated.",
+            "admin:study_materials_studymaterial_changelist",
+        )
 
     @admin.display(description="Actions")
     def row_actions(self, obj):
         label = "Deactivate" if obj.is_active else "Activate"
         name = "deactivate_detail" if obj.is_active else "activate_detail"
-        return format_html(
-            '<a href="{}" data-modal data-title="{} material" '
-            'data-confirm="{}" data-message="This changes whether '
-            'students can see this material." '
-            'class="inline-flex justify-center items-center '
-            "px-2 py-1 rounded font-semibold border "
-            'border-base-300 text-base-600 hover:bg-base-100" '
-            'style="min-width:80px;font-size:11px">{}</a>',
+        return action_chip(
             reverse(f"admin:study_materials_studymaterial_{name}", args=[obj.pk]),
             label,
-            label,
-            label,
+            "neutral",
+            modal_attrs(
+                f"{label} material",
+                label,
+                "This changes whether students can see this material.",
+            ),
+            gap=False,
         )
 
     @admin.display(description="Scope", ordering="chapter")

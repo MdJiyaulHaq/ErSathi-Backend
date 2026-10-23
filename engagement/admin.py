@@ -1,10 +1,11 @@
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
-from django.shortcuts import redirect
 from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import action
+
+from core.admin_helpers import action_chip, back_to_referer, modal_attrs, toggle_field
 
 from .models import (
     BookmarkedItem,
@@ -56,9 +57,10 @@ class FlaggedItemAdmin(ModelAdmin):
     search_fields = ["user__username", "detail"]
     list_select_related = ("user", "content_type", "resolved_by")
     ordering = ("created_at",)
-    # No list_editable on status — inline edits bypass the transition
-    # stamping (resolved_by/resolved_at). Use the row actions.
-    readonly_fields = ["target", "created_at", "resolved_at"]
+    # Status is transition-only everywhere — changelist chips and
+    # detail buttons are the sole paths so resolved_by/resolved_at
+    # stamping can never be bypassed.
+    readonly_fields = ["status", "target", "created_at", "resolved_at"]
     actions_detail = [
         "mark_reviewed_detail",
         "resolve_detail",
@@ -69,10 +71,7 @@ class FlaggedItemAdmin(ModelAdmin):
         js = ("admin/js/action-modal.js",)
 
     def _back(self, request):
-        referer = request.META.get("HTTP_REFERER", "")
-        if "/admin/" in referer:
-            return redirect(referer)
-        return redirect("admin:engagement_flaggeditem_changelist")
+        return back_to_referer(request, "admin:engagement_flaggeditem_changelist")
 
     def _transition(self, request, object_id, method, done_msg):
         obj = self.get_object(request, object_id)
@@ -97,27 +96,23 @@ class FlaggedItemAdmin(ModelAdmin):
     def dismiss_detail(self, request, object_id):
         return self._transition(request, object_id, "dismiss", "Flag dismissed.")
 
-    _CHIP = (
-        '<a href="{url}" {attrs} class="inline-flex justify-center '
-        'items-center px-2 py-1 rounded font-semibold {style} mr-1" '
-        'style="min-width:80px;font-size:11px">{label}</a>'
-    )
-
     @admin.display(description="Actions")
     def row_actions(self, obj):
         """State-aware triage actions — open flags offer all three,
         reviewed flags only the decisions, decided rows nothing."""
-        chips = []
         base = "admin:engagement_flaggeditem_"
+        chips = []
         if obj.status == FlaggedItem.Status.OPEN:
             chips.append(
-                (
-                    "mark_reviewed_detail",
+                action_chip(
+                    reverse(base + "mark_reviewed_detail", args=[obj.pk]),
                     "Review",
-                    "border border-base-300 text-base-600 hover:bg-base-100",
-                    'data-modal data-title="Mark reviewed" '
-                    'data-confirm="Review" '
-                    'data-message="Move this flag to reviewed?"',
+                    "neutral",
+                    modal_attrs(
+                        "Mark reviewed",
+                        "Review",
+                        "Move this flag to reviewed?",
+                    ),
                 )
             )
         if obj.status in (
@@ -125,36 +120,31 @@ class FlaggedItemAdmin(ModelAdmin):
             FlaggedItem.Status.REVIEWED,
         ):
             chips += [
-                (
-                    "resolve_detail",
+                action_chip(
+                    reverse(base + "resolve_detail", args=[obj.pk]),
                     "Resolve",
-                    "bg-primary-600 text-white hover:bg-primary-700",
-                    'data-modal data-title="Resolve flag" '
-                    'data-confirm="Resolve" '
-                    'data-message="Mark this flag resolved?"',
+                    "primary",
+                    modal_attrs(
+                        "Resolve flag",
+                        "Resolve",
+                        "Mark this flag resolved?",
+                    ),
                 ),
-                (
-                    "dismiss_detail",
+                action_chip(
+                    reverse(base + "dismiss_detail", args=[obj.pk]),
                     "Dismiss",
-                    "border border-red-500 text-red-600 hover:bg-red-50",
-                    'data-modal data-title="Dismiss flag" '
-                    'data-confirm="Dismiss" '
-                    'data-message="Dismiss this flag as not actionable?"',
+                    "danger",
+                    modal_attrs(
+                        "Dismiss flag",
+                        "Dismiss",
+                        "Dismiss this flag as not actionable?",
+                    ),
+                    gap=False,
                 ),
             ]
         if not chips:
             return "—"
-        return format_html(
-            "".join(
-                self._CHIP.format(
-                    url=reverse(base + name, args=[obj.pk]),
-                    style=style,
-                    label=label,
-                    attrs=attrs,
-                )
-                for name, label, style, attrs in chips
-            )
-        )
+        return format_html("{}" * len(chips), *chips)
 
     @admin.display(description="Flagged content", ordering="content_type")
     def target(self, obj):
@@ -200,40 +190,44 @@ class CommentAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    def _toggle(self, request, object_id, deleted, msg):
-        obj = self.get_object(request, object_id)
-        obj.is_deleted = deleted
-        obj.save(update_fields=["is_deleted", "updated_at"])
-        self.message_user(request, msg, messages.SUCCESS)
-        referer = request.META.get("HTTP_REFERER", "")
-        return redirect(
-            referer if "/admin/" in referer else "admin:engagement_comment_changelist"
-        )
-
     @action(description="Hide (soft-delete)", url_path="hide")
     def hide_detail(self, request, object_id):
-        return self._toggle(request, object_id, True, "Comment hidden.")
+        return toggle_field(
+            self,
+            request,
+            object_id,
+            "is_deleted",
+            True,
+            "Comment hidden.",
+            "admin:engagement_comment_changelist",
+        )
 
     @action(description="Restore", url_path="restore")
     def restore_detail(self, request, object_id):
-        return self._toggle(request, object_id, False, "Comment restored.")
+        return toggle_field(
+            self,
+            request,
+            object_id,
+            "is_deleted",
+            False,
+            "Comment restored.",
+            "admin:engagement_comment_changelist",
+        )
 
     @admin.display(description="Actions")
     def row_actions(self, obj):
         label = "Restore" if obj.is_deleted else "Hide"
         name = "restore_detail" if obj.is_deleted else "hide_detail"
-        return format_html(
-            '<a href="{}" data-modal data-title="{} comment" '
-            'data-confirm="{}" data-message="This changes comment '
-            'visibility for everyone." '
-            'class="inline-flex justify-center items-center '
-            "px-2 py-1 rounded font-semibold border "
-            'border-base-300 text-base-600 hover:bg-base-100" '
-            'style="min-width:80px;font-size:11px">{}</a>',
+        return action_chip(
             reverse(f"admin:engagement_comment_{name}", args=[obj.pk]),
             label,
-            label,
-            label,
+            "neutral",
+            modal_attrs(
+                f"{label} comment",
+                label,
+                "This changes comment visibility for everyone.",
+            ),
+            gap=False,
         )
 
 

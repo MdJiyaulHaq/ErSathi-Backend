@@ -190,14 +190,8 @@ class FlaggedItem(UuidPrimaryKeyModel):
         self.status = status
         self.resolved_by = by
         self.resolved_at = timezone.now()
-        self.save(
-            update_fields=[
-                "status",
-                "resolved_by",
-                "resolved_at",
-                "updated_at",
-            ]
-        )
+        # FlaggedItem has no updated_at — keep update_fields real.
+        self.save(update_fields=["status", "resolved_by", "resolved_at"])
 
     def mark_reviewed(self, by):
         if self.status != self.Status.OPEN:

@@ -7,6 +7,7 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 
+from core.admin_helpers import action_chip, back_to_referer, modal_attrs
 from core.permissions import is_privileged
 
 from .models import AnswerOption, Question, QuestionReview, QuestionStem
@@ -102,47 +103,55 @@ class QuestionAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    # Equal-size chips — every action gets a confirm dialog via
-    # data-modal (reject adds data-field so the dialog collects a reason).
-    _CHIP_BASE = (
-        "inline-flex justify-center items-center " "px-2 py-1 rounded font-semibold "
-    )
-
     @admin.display(description="Actions")
     def row_actions(self, obj):
-        """State-aware inline actions — only valid transitions render.
-        Every chip opens the confirm dialog via data-modal."""
-        chip = self._CHIP_BASE
+        """State-aware action chips — only valid transitions render."""
         if obj.status == Question.Status.DRAFT:
-            return format_html(
-                '<a href="{}" data-modal data-title="Submit for review" '
-                'data-confirm="Submit" '
-                'data-message="Send this question for review?" '
-                'class="{}" '
-                'style="min-width:80px;font-size:11px">Submit</a>',
+            return action_chip(
                 reverse(
                     "admin:questions_question_submit_for_review_detail",
                     args=[obj.pk],
                 ),
-                chip + "border border-primary-500 text-primary-600 "
-                "hover:bg-primary-50",
+                "Submit",
+                "outline",
+                modal_attrs(
+                    "Submit for review",
+                    "Submit",
+                    "Send this question for review?",
+                ),
+                gap=False,
             )
         if obj.status == Question.Status.IN_REVIEW:
             return format_html(
-                '<a href="{}" data-modal data-title="Approve question" '
-                'data-confirm="Approve" '
-                'data-message="Publish this question?" '
-                'class="{}" '
-                'style="min-width:80px;font-size:11px">Approve</a>'
-                '<a href="{}" data-modal data-field="reject_comment" '
-                'data-title="Reject question" data-confirm="Reject" '
-                'data-message="The author sees your reason." '
-                'class="{}" '
-                'style="min-width:80px;font-size:11px">Reject</a>',
-                reverse("admin:questions_question_approve_detail", args=[obj.pk]),
-                chip + "bg-primary-600 text-white hover:bg-primary-700 mr-1",
-                reverse("admin:questions_question_reject_detail", args=[obj.pk]),
-                chip + "border border-red-500 text-red-600 hover:bg-red-50",
+                "{}{}",
+                action_chip(
+                    reverse(
+                        "admin:questions_question_approve_detail",
+                        args=[obj.pk],
+                    ),
+                    "Approve",
+                    "primary",
+                    modal_attrs(
+                        "Approve question",
+                        "Approve",
+                        "Publish this question?",
+                    ),
+                ),
+                action_chip(
+                    reverse(
+                        "admin:questions_question_reject_detail",
+                        args=[obj.pk],
+                    ),
+                    "Reject",
+                    "danger",
+                    modal_attrs(
+                        "Reject question",
+                        "Reject",
+                        "The author sees your reason.",
+                        field="reject_comment",
+                    ),
+                    gap=False,
+                ),
             )
         return "—"
 
@@ -226,10 +235,7 @@ class QuestionAdmin(ModelAdmin):
         """Return to wherever the action was triggered — changelist row
         actions go back to the (filtered) list, detail actions back to
         the form."""
-        referer = request.META.get("HTTP_REFERER", "")
-        if "/admin/" in referer:
-            return redirect(referer)
-        return self._back_to_change(object_id)
+        return back_to_referer(request, "admin:questions_question_change", object_id)
 
     @action(description="Submit for review", url_path="submit-for-review")
     def submit_for_review_detail(self, request, object_id):
@@ -272,7 +278,7 @@ class QuestionAdmin(ModelAdmin):
         description="Reject back to draft",
         url_path="reject",
         attrs={
-            "data-reject": "",
+            "data-modal": "",
             "data-field": "reject_comment",
             "data-title": "Reject question",
             "data-confirm": "Reject",

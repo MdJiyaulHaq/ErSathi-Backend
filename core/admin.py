@@ -8,6 +8,7 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import action
 
+from core.admin_helpers import action_chip, back_to_referer, modal_attrs
 from core.permissions import is_privileged
 
 from .models import Notification, RoleApplication, StudentProfile, User
@@ -191,32 +192,42 @@ class RoleApplicationAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
-    _CHIP_BASE = (
-        "inline-flex justify-center items-center " "px-2 py-1 rounded font-semibold "
-    )
-
     @admin.display(description="Actions")
     def row_actions(self, obj):
-        """State-aware inline actions — pending rows get Approve and
-        Reject chips; decided rows show nothing."""
+        """State-aware action chips — pending rows get Approve and
+        Reject; decided rows show nothing."""
         if obj.status != RoleApplication.Status.PENDING:
             return "—"
-        chip = self._CHIP_BASE
         return format_html(
-            '<a href="{}" data-modal data-title="Approve application" '
-            'data-confirm="Approve" '
-            'data-message="Grant this role? The applicant is notified." '
-            'class="{}" '
-            'style="min-width:80px;font-size:11px">Approve</a>'
-            '<a href="{}" data-modal data-field="decision_note" '
-            'data-title="Reject application" data-confirm="Reject" '
-            'data-message="The applicant sees your reason." '
-            'class="{}" '
-            'style="min-width:80px;font-size:11px">Reject</a>',
-            reverse("admin:core_roleapplication_approve_detail", args=[obj.pk]),
-            chip + "bg-primary-600 text-white hover:bg-primary-700 mr-1",
-            reverse("admin:core_roleapplication_reject_detail", args=[obj.pk]),
-            chip + "border border-red-500 text-red-600 hover:bg-red-50",
+            "{}{}",
+            action_chip(
+                reverse(
+                    "admin:core_roleapplication_approve_detail",
+                    args=[obj.pk],
+                ),
+                "Approve",
+                "primary",
+                modal_attrs(
+                    "Approve application",
+                    "Approve",
+                    "Grant this role? The applicant is notified.",
+                ),
+            ),
+            action_chip(
+                reverse(
+                    "admin:core_roleapplication_reject_detail",
+                    args=[obj.pk],
+                ),
+                "Reject",
+                "danger",
+                modal_attrs(
+                    "Reject application",
+                    "Reject",
+                    "The applicant sees your reason.",
+                    field="decision_note",
+                ),
+                gap=False,
+            ),
         )
 
     def save_model(self, request, obj, form, change):
@@ -306,10 +317,7 @@ class RoleApplicationAdmin(ModelAdmin):
     # -- Row/detail actions -----------------------------------------
 
     def _back(self, request, object_id):
-        referer = request.META.get("HTTP_REFERER", "")
-        if "/admin/" in referer:
-            return redirect(referer)
-        return redirect(reverse("admin:core_roleapplication_change", args=[object_id]))
+        return back_to_referer(request, "admin:core_roleapplication_change", object_id)
 
     def _guard(self, request, obj):
         """Shared gate for both detail actions — privileged staff only,
@@ -346,7 +354,7 @@ class RoleApplicationAdmin(ModelAdmin):
         description="Reject",
         url_path="reject",
         attrs={
-            "data-reject": "",
+            "data-modal": "",
             "data-field": "decision_note",
             "data-title": "Reject application",
             "data-confirm": "Reject",
