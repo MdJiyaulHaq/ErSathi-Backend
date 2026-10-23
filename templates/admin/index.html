@@ -9,26 +9,33 @@
   not rendered here.
 {% endcomment %}
 
-{% if dashboard_metrics %}
-<div class="grid grid-cols-2 gap-4 mb-8 {% if dashboard_privileged %}lg:grid-cols-4{% else %}lg:grid-cols-3{% endif %}">
-  {% for metric in dashboard_metrics %}
-  <a href="{{ metric.link }}"
-     class="flex items-center gap-3 rounded-lg border border-base-200 bg-white p-4 shadow-sm transition-colors hover:border-primary-300 dark:border-base-800 dark:bg-base-900">
-    <span class="material-symbols-outlined text-2xl {% if metric.accent %}text-primary-500{% else %}text-base-400 dark:text-base-500{% endif %}">
-      {{ metric.icon }}
-    </span>
-    <span class="flex min-w-0 flex-col">
-      <span class="text-2xl font-semibold leading-tight {% if metric.accent %}text-primary-600 dark:text-primary-400{% else %}text-base-900 dark:text-base-100{% endif %}">
-        {{ metric.value }}
+{% for section in dashboard_sections %}
+<div class="mb-8">
+  <div class="flex items-center gap-2 mb-3">
+    <span class="material-symbols-outlined text-lg text-base-400 dark:text-base-500">{{ section.icon }}</span>
+    <h2 class="text-sm font-semibold text-base-900 dark:text-base-100">{{ section.title }}</h2>
+  </div>
+  <div class="grid grid-cols-2 gap-4 {% if section.metrics|length > 3 %}lg:grid-cols-4{% else %}lg:grid-cols-3{% endif %}">
+    {% for metric in section.metrics %}
+    {% if metric.link %}<a href="{{ metric.link }}"
+    {% else %}<div
+    {% endif %}class="flex items-center gap-3 rounded-lg border border-base-200 bg-white p-4 shadow-sm transition-colors hover:border-primary-300 dark:border-base-800 dark:bg-base-900">
+      <span class="material-symbols-outlined text-2xl {% if metric.accent %}text-primary-500{% else %}text-base-400 dark:text-base-500{% endif %}">
+        {{ metric.icon }}
       </span>
-      <span class="truncate text-xs font-medium uppercase tracking-wide text-base-500 dark:text-base-400">
-        {{ metric.label }}
+      <span class="flex min-w-0 flex-col">
+        <span class="text-2xl font-semibold leading-tight {% if metric.accent %}text-primary-600 dark:text-primary-400{% else %}text-base-900 dark:text-base-100{% endif %}">
+          {{ metric.value }}
+        </span>
+        <span class="truncate text-xs font-medium uppercase tracking-wide text-base-500 dark:text-base-400">
+          {{ metric.label }}
+        </span>
       </span>
-    </span>
-  </a>
-  {% endfor %}
+    {% if metric.link %}</a>{% else %}</div>{% endif %}
+    {% endfor %}
+  </div>
 </div>
-{% endif %}
+{% endfor %}
 
 <div class="rounded-lg border border-base-200 bg-white shadow-sm dark:border-base-800 dark:bg-base-900">
   <div class="flex items-center gap-2 border-b border-base-200 px-5 py-3.5 dark:border-base-800">
