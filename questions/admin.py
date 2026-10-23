@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
 from unfold.decorators import action
 
@@ -71,7 +72,10 @@ class QuestionAdmin(ModelAdmin):
         "status",
         "author",
         "created_at",
+        "row_actions",
     ]
+    # Review queue semantics — oldest drafts wait longest, serve first.
+    ordering = ("created_at",)
     list_filter = ["status", "question_type", "difficulty", "chapter"]
     search_fields = ["text", "explanation"]
     inlines = [AnswerOptionInline, QuestionReviewInline]
@@ -94,17 +98,38 @@ class QuestionAdmin(ModelAdmin):
         "approve_detail",
         "reject_detail",
     ]
-    # Same workflow actions surfaced per-row in the changelist's
-    # 'more_horiz' dropdown. Guards stay in the handlers — buttons
-    # render on every row regardless of status.
-    actions_row = [
-        "submit_for_review_detail",
-        "approve_detail",
-        "reject_detail",
-    ]
 
     class Media:
         js = ("admin/js/reject-modal.js",)
+
+    @admin.display(description="Actions")
+    def row_actions(self, obj):
+        """State-aware inline actions — only valid transitions render.
+        Reject carries the modal's data-* hooks (document-level JS)."""
+        if obj.status == Question.Status.DRAFT:
+            return format_html(
+                '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
+                "font-semibold border border-primary-500 text-primary-600 "
+                'hover:bg-primary-50">Submit</a>',
+                reverse(
+                    "admin:questions_question_submit_for_review_detail",
+                    args=[obj.pk],
+                ),
+            )
+        if obj.status == Question.Status.IN_REVIEW:
+            return format_html(
+                '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
+                "font-semibold bg-primary-600 text-white hover:bg-primary-700 "
+                'mr-1">Approve</a>'
+                '<a href="{}" data-reject data-field="reject_comment" '
+                'data-title="Reject question" data-confirm="Reject" '
+                'class="inline-block px-2 py-1 rounded text-[11px] '
+                "font-semibold border border-red-500 text-red-600 "
+                'hover:bg-red-50">Reject</a>',
+                reverse("admin:questions_question_approve_detail", args=[obj.pk]),
+                reverse("admin:questions_question_reject_detail", args=[obj.pk]),
+            )
+        return "—"
 
     @admin.display(description="Question", ordering="text")
     def short_text(self, obj):

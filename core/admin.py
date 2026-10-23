@@ -4,6 +4,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import action
 
@@ -169,6 +170,7 @@ class RoleApplicationAdmin(ModelAdmin):
         "status",
         "decided_by",
         "created_at",
+        "row_actions",
     )
     list_filter = ("status", "target_role", "created_at")
     search_fields = ("user__username", "user__email", "motivation")
@@ -181,15 +183,32 @@ class RoleApplicationAdmin(ModelAdmin):
         "updated_at",
     )
     raw_id_fields = ("user",)
-    ordering = ("-created_at",)
+    # Queue semantics — oldest application waits longest, serves first.
+    ordering = ("created_at",)
     actions = ["approve_applications", "reject_applications"]
-    # Row + detail actions — one-click approve; reject opens the
-    # reason modal (data-* attrs) or the standalone page without JS.
-    actions_row = ["approve_detail", "reject_detail"]
     actions_detail = ["approve_detail", "reject_detail"]
 
     class Media:
         js = ("admin/js/reject-modal.js",)
+
+    @admin.display(description="Actions")
+    def row_actions(self, obj):
+        """State-aware inline actions — pending rows get Approve and
+        Reject chips; decided rows show nothing."""
+        if obj.status != RoleApplication.Status.PENDING:
+            return "—"
+        return format_html(
+            '<a href="{}" class="inline-block px-2 py-1 rounded text-[11px] '
+            "font-semibold bg-primary-600 text-white hover:bg-primary-700 "
+            'mr-1">Approve</a>'
+            '<a href="{}" data-reject data-field="decision_note" '
+            'data-title="Reject application" data-confirm="Reject" '
+            'class="inline-block px-2 py-1 rounded text-[11px] '
+            "font-semibold border border-red-500 text-red-600 "
+            'hover:bg-red-50">Reject</a>',
+            reverse("admin:core_roleapplication_approve_detail", args=[obj.pk]),
+            reverse("admin:core_roleapplication_reject_detail", args=[obj.pk]),
+        )
 
     def save_model(self, request, obj, form, change):
         if not change:
