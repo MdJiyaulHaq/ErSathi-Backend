@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.mixins import UuidPrimaryKeyModel
+from core.profile_requirements import REQUIRED_PROFILE_FIELDS
 from taxonomy.models import Program
 
 # core models
@@ -118,6 +119,27 @@ class StudentProfile(models.Model):
     class Meta:
         verbose_name = _("student profile")
         verbose_name_plural = _("student profiles")
+
+    def missing_required_fields(self) -> list[str]:
+        """Field names (from ``REQUIRED_PROFILE_FIELDS``) still empty —
+        the authoritative completeness check behind role applications."""
+        return [
+            name
+            for name in REQUIRED_PROFILE_FIELDS
+            if not str(getattr(self, name) or "").strip()
+        ]
+
+    def missing_required_labels(self) -> list[str]:
+        """Human labels for the missing fields — the API echoes these so
+        the UI can say 'missing: University, Phone' without a field map."""
+        return [
+            str(self._meta.get_field(name).verbose_name).capitalize()
+            for name in self.missing_required_fields()
+        ]
+
+    @property
+    def is_complete(self) -> bool:
+        return not self.missing_required_fields()
 
 
 class Notification(UuidPrimaryKeyModel):
@@ -254,10 +276,21 @@ class RoleApplication(UuidPrimaryKeyModel):
             raise ValidationError(
                 {"target_role": "Staff don't need to apply for roles."}
             )
-        if not hasattr(user, "student_profile"):
+        profile = getattr(user, "student_profile", None)
+        if profile is None:
             # Same rule as the API onboarding gate — a profile-less
             # account must finish onboarding before applying for roles.
             raise ValidationError("Complete your profile before applying for a role.")
+        missing_labels = profile.missing_required_labels()
+        if missing_labels:
+            raise ValidationError(
+                {
+                    "profile": (
+                        "Complete your profile before applying for a "
+                        f"role — missing: {', '.join(missing_labels)}."
+                    )
+                }
+            )
         if target_role == cls.TargetRole.CONTRIBUTOR:
             if user_in_groups(user, CONTRIBUTOR_GROUP):
                 raise ValidationError({"target_role": "You are already a contributor."})

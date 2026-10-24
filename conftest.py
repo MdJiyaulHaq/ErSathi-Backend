@@ -10,11 +10,19 @@ from taxonomy.models import Chapter, Field, Program, Subject, Topic
 
 @pytest.fixture
 def user(db):
-    """A student account — always onboarded (program set)."""
+    """A student account — onboarded AND profile-complete, so the
+    contributor-application gate passes in tests that exercise it."""
     u = User.objects.create_user(
         username="student1", email="student1@example.com", password="pass12345"
     )
-    StudentProfile.objects.create(user=u, program=Program.objects.get(code="COMP"))
+    StudentProfile.objects.create(
+        user=u,
+        program=Program.objects.get(code="COMP"),
+        first_name="Student",
+        last_name="One",
+        university="IOE Pulchowk",
+        phone="+9779841000001",
+    )
     return u
 
 

@@ -24,6 +24,7 @@ from core.contribution_limits import (
     reviews_today,
 )
 from core.models import Notification, RoleApplication, StudentProfile
+from core.profile_requirements import required_field_labels
 from core.serializers import (
     NotificationSerializer,
     RoleApplicationSerializer,
@@ -215,6 +216,7 @@ class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):
     @action(detail=False, methods=["get"])
     def me(self, request):
         user = request.user
+        profile = getattr(user, "student_profile", None)
         return Response(
             {
                 "applications": self.get_serializer(
@@ -227,5 +229,13 @@ class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):
                 "contribution_cap": contribution_cap(user),
                 "reviews_today": reviews_today(user),
                 "review_cap": review_cap(user),
+                "profile": {
+                    "complete": bool(profile and profile.is_complete),
+                    "missing": (
+                        profile.missing_required_labels()
+                        if profile
+                        else required_field_labels()
+                    ),
+                },
             }
         )
