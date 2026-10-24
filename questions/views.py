@@ -8,6 +8,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from core.onboarding import require_student_profile
 from core.permissions import (
     IsContentManagerOrContributor,
     IsContentManagerOrReadOnly,
@@ -80,7 +81,9 @@ class QuestionViewSet(viewsets.ModelViewSet):
         question's weight is chapter.weight x subject.weight, so a
         program-wide draw mirrors the syllabus split (chapter-wise
         mode reduces to a uniform draw within the single chapter).
-        Users who skipped stream selection get the full published bank.
+        Onboarding is mandatory — profile-less student accounts get
+        400 needs_onboarding rather than an unscoped draw. Privileged
+        users get the full-bank preview.
         """
         try:
             count = int(request.query_params.get("count", 10))
@@ -90,7 +93,12 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
         qs = self.get_queryset().filter(status=Question.Status.PUBLISHED)
 
-        profile = getattr(request.user, "student_profile", None)
+        # Privileged users preview the full bank — program scoping
+        # is meaningless for them and they carry no profile.
+        if is_privileged(request.user):
+            profile = None
+        else:
+            profile = require_student_profile(request.user)
         if profile is not None:
             # M2M join can duplicate rows for cross-listed subjects.
             qs = qs.filter(chapter__subject__programs=profile.program).distinct()

@@ -6,6 +6,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from core.onboarding import require_student_profile
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff, is_privileged
 from progress.models import (
     ChapterProgress,
@@ -70,6 +71,14 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
         return PracticeSession.objects.filter(user=self.request.user).prefetch_related(
             "attempts"
         )
+
+    def create(self, request, *args, **kwargs):
+        # Gate BEFORE serializer validation — a profile-less account
+        # should hear needs_onboarding, not field errors. Privileged
+        # users are exempt (they carry no profile).
+        if not is_privileged(request.user):
+            require_student_profile(request.user)
+        return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         profile = getattr(self.request.user, "student_profile", None)

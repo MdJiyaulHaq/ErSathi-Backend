@@ -10,8 +10,19 @@ from taxonomy.models import Chapter, Field, Program, Subject, Topic
 
 @pytest.fixture
 def user(db):
-    return User.objects.create_user(
+    """A student account — always onboarded (program set)."""
+    u = User.objects.create_user(
         username="student1", email="student1@example.com", password="pass12345"
+    )
+    StudentProfile.objects.create(user=u, program=Program.objects.get(code="COMP"))
+    return u
+
+
+@pytest.fixture
+def bare_user(db):
+    """Pre-onboarding account — no StudentProfile. Gate tests use this."""
+    return User.objects.create_user(
+        username="bare1", email="bare1@example.com", password="pass12345"
     )
 
 
@@ -51,8 +62,8 @@ def program(db, field):
 
 
 @pytest.fixture
-def student_profile(user, program):
-    return StudentProfile.objects.create(user=user, program=program)
+def student_profile(user):
+    return user.student_profile
 
 
 @pytest.fixture

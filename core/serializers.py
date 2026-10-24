@@ -18,10 +18,21 @@ DELETION_GRACE = timedelta(days=30)
 
 
 class CurrentUserSerializer(DjoserUserSerializer):
-    """/auth/users/me/ payload — adds name fields the UI greets with."""
+    """/auth/users/me/ payload — adds name fields the UI greets with
+    plus needs_onboarding so the client can nudge skippers to pick a
+    program without a second request."""
+
+    needs_onboarding = serializers.SerializerMethodField()
 
     class Meta(DjoserUserSerializer.Meta):
-        fields = DjoserUserSerializer.Meta.fields + ("first_name", "last_name")
+        fields = DjoserUserSerializer.Meta.fields + (
+            "first_name",
+            "last_name",
+            "needs_onboarding",
+        )
+
+    def get_needs_onboarding(self, user) -> bool:
+        return not hasattr(user, "student_profile")
 
 
 class TokenObtainPairSerializer(JwtObtainPairSerializer):

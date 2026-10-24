@@ -1,4 +1,5 @@
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
@@ -6,6 +7,7 @@ from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
+from core.onboarding import require_student_profile
 from core.permissions import IsContentManagerOrReadOnly, IsOwnerOrStaff, is_privileged
 from questions.models import AnswerOption
 
@@ -30,6 +32,18 @@ class ExamViewSet(viewsets.ModelViewSet):
     ordering_fields = ["created_at", "opens_at", "closes_at", "duration"]
     ordering = ["-created_at"]
     pagination_class = PageNumberPagination
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if getattr(self, "swagger_fake_view", False):
+            return qs.none()
+        if is_privileged(self.request.user):
+            return qs
+        # Exams are program-bound — students see their own program's
+        # plus field-wide (program-less) ones. Profile-less accounts
+        # get 400 needs_onboarding rather than an unscoped list.
+        profile = require_student_profile(self.request.user)
+        return qs.filter(Q(program=profile.program) | Q(program__isnull=True))
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
