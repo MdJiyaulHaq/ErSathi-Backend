@@ -1,3 +1,10 @@
+from django.contrib.auth import get_user_model
+from django.contrib.auth import login as session_login
+from django.http import (
+    HttpResponseBadRequest,
+    HttpResponseForbidden,
+    HttpResponseRedirect,
+)
 from django.shortcuts import render
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
@@ -35,6 +42,39 @@ from .permissions import (
 # Create your views here.
 def home(request):
     return render(request, "home.html")
+
+
+def admin_bridge(request):
+    """JWT → session bridge into Django admin.
+
+    The Next app authenticates with JWT; /admin/ authenticates with the
+    session cookie — without this bridge contributors would hit the admin
+    login form after clicking Contribute. The frontend passes the current
+    access token (?token=) plus the admin path to land on (?next=).
+
+    Guards: token must verify, user must be staff (students have no
+    business in admin), and `next` is confined to /admin/ so the view
+    can't be abused as an open redirect.
+    """
+    from rest_framework_simplejwt.exceptions import TokenError
+    from rest_framework_simplejwt.tokens import AccessToken
+
+    raw = request.GET.get("token", "")
+    try:
+        token = AccessToken(raw)
+        user = get_user_model().objects.get(pk=token["user_id"])
+    except (TokenError, KeyError, get_user_model().DoesNotExist):
+        return HttpResponseForbidden("Invalid token")
+
+    if not user.is_staff:
+        return HttpResponseForbidden("Admin access required")
+
+    next_url = request.GET.get("next") or "/admin/"
+    if not next_url.startswith("/admin/"):
+        return HttpResponseBadRequest("next must stay inside /admin/")
+
+    session_login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return HttpResponseRedirect(next_url)
 
 
 class StudentProfileViewSet(ModelViewSet):

@@ -254,6 +254,10 @@ class RoleApplication(UuidPrimaryKeyModel):
             raise ValidationError(
                 {"target_role": "Staff don't need to apply for roles."}
             )
+        if not hasattr(user, "student_profile"):
+            # Same rule as the API onboarding gate — a profile-less
+            # account must finish onboarding before applying for roles.
+            raise ValidationError("Complete your profile before applying for a role.")
         if target_role == cls.TargetRole.CONTRIBUTOR:
             if user_in_groups(user, CONTRIBUTOR_GROUP):
                 raise ValidationError({"target_role": "You are already a contributor."})

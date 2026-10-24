@@ -14,5 +14,6 @@ router.register(
 )
 
 urlpatterns = [
+    path("auth/admin-bridge/", views.admin_bridge, name="admin-bridge"),
     path("", include(router.urls)),
 ]

@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 from django.core.exceptions import ValidationError
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from core.contribution_limits import (
     contribution_cap,
@@ -230,6 +231,12 @@ class TestRoleApplication:
         with pytest.raises(ValidationError):
             RoleApplication.apply(staff_user, RoleApplication.TargetRole.CONTRIBUTOR)
 
+    def test_profile_required_to_apply(self, bare_user):
+        """Same invariant as the API onboarding gate — complete
+        onboarding before applying for roles."""
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(bare_user, RoleApplication.TargetRole.CONTRIBUTOR)
+
     def test_cm_requires_verified_contributor(self, pending_app, user):
         with pytest.raises(ValidationError):
             RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
@@ -344,3 +351,36 @@ class TestOnboardingGate:
         api.force_authenticate(staff_user)
         r = api.get("/api/v1/questions/practice/?count=2")
         assert r.status_code == 200
+
+
+class TestAdminBridge:
+    """JWT → session bridge into /admin/ — the Contribute button's
+    landing. Token in query is consumed once into a session cookie."""
+
+    def test_staff_token_bridges_to_admin(self, client, staff_user):
+        token = str(RefreshToken.for_user(staff_user).access_token)
+        r = client.get(
+            "/api/v1/auth/admin-bridge/",
+            {"token": token, "next": "/admin/questions/question/"},
+        )
+        assert r.status_code == 302
+        assert r.url == "/admin/questions/question/"
+        # Session was created — follow-up admin request sees the user.
+        assert client.session["_auth_user_id"] == str(staff_user.pk)
+
+    def test_student_token_rejected(self, client, user):
+        token = str(RefreshToken.for_user(user).access_token)
+        r = client.get("/api/v1/auth/admin-bridge/", {"token": token})
+        assert r.status_code == 403
+
+    def test_garbage_token_rejected(self, client):
+        r = client.get("/api/v1/auth/admin-bridge/", {"token": "not-a-jwt"})
+        assert r.status_code == 403
+
+    def test_next_outside_admin_rejected(self, client, staff_user):
+        token = str(RefreshToken.for_user(staff_user).access_token)
+        r = client.get(
+            "/api/v1/auth/admin-bridge/",
+            {"token": token, "next": "https://evil.example/"},
+        )
+        assert r.status_code == 400
