@@ -2,9 +2,14 @@
 and touching streaks. Triggers live in gamification.signals so progress
 and assessments stay decoupled from gamification."""
 
-from django.contrib.contenttypes.models import ContentType
+from questions.models import Question, QuestionReview
 
 from .models import Badge, Leaderboard, Point, Streak, UserBadge
+
+# Model -> Point FK for provenance. Adding a new award source means
+# adding a nullable FK on Point and one entry here — explicit and
+# referentially safe, unlike the old content-type indirection.
+_SOURCE_FKS = {Question: "question", QuestionReview: "question_review"}
 
 
 def current_period_keys(when=None):
@@ -35,22 +40,27 @@ def award_points(
 ):
     """Append to the points ledger with optional provenance.
 
-    Source-linked awards are idempotent — the uniq_point_per_source
-    constraint makes (user, type, source) one-time, so calling twice
+    Source-linked awards are idempotent — the per-source unique
+    constraints make (user, type, source) one-time, so calling twice
     for the same action returns the existing row instead of 500ing
     or double-awarding. Source-less system points append freely.
 
     The Leaderboard increments automatically (see signals).
     """
     if source_obj is not None:
-        point, _ = Point.objects.get_or_create(
-            user=user,
-            type=type,
-            content_type=ContentType.objects.get_for_model(source_obj),
-            object_id=source_obj.pk,
-            defaults={"value": value, "reason": reason},
+        for model, field in _SOURCE_FKS.items():
+            if isinstance(source_obj, model):
+                point, _ = Point.objects.get_or_create(
+                    user=user,
+                    type=type,
+                    **{field: source_obj},
+                    defaults={"value": value, "reason": reason},
+                )
+                return point
+        raise TypeError(
+            f"award_points: unsupported source type "
+            f"{type(source_obj).__name__} — add a source_* FK on Point."
         )
-        return point
     return Point.objects.create(user=user, value=value, reason=reason, type=type)
 
 

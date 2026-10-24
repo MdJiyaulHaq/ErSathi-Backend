@@ -1,5 +1,4 @@
 from django.conf import settings
-from django.contrib.contenttypes.fields import GenericForeignKey
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 
@@ -50,8 +49,10 @@ class UserBadge(models.Model):
 class Point(models.Model):
     """Immutable points ledger — append-only, never mutated.
 
-    `source` (generic FK) records WHAT earned the points: an exam attempt,
-    a badge award, a challenge — free-form provenance for future features.
+    `source_*` FKs record WHAT earned the points (a question
+    contribution, a review) — at most one is set; system awards
+    have neither. Concrete FKs keep provenance joinable and
+    referentially safe (the old generic-FK couldn't FK to UUIDs).
     """
 
     class PointType(models.TextChoices):
@@ -69,15 +70,20 @@ class Point(models.Model):
     type = models.CharField(
         max_length=20, choices=PointType.choices, default=PointType.SYSTEM
     )
-    content_type = models.ForeignKey(
-        "contenttypes.ContentType",
+    question = models.ForeignKey(
+        "questions.Question",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="point_sources",
+        related_name="earned_points",
     )
-    object_id = models.PositiveIntegerField(null=True, blank=True)
-    source = GenericForeignKey("content_type", "object_id")
+    question_review = models.ForeignKey(
+        "questions.QuestionReview",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="earned_points",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -86,14 +92,33 @@ class Point(models.Model):
         verbose_name_plural = _("points")
         indexes = [models.Index(fields=["user", "created_at"])]
         constraints = [
-            # A source-linked award is a one-time award for that source —
-            # this makes award_points idempotent against double-calling.
+            # At most one source — zero is fine (source-less system awards).
+            models.CheckConstraint(
+                condition=~(
+                    models.Q(question__isnull=False)
+                    & models.Q(question_review__isnull=False)
+                ),
+                name="point_at_most_one_source",
+            ),
+            # A source-linked award is one-time for that source —
+            # makes award_points idempotent against double-calling.
             models.UniqueConstraint(
-                fields=["user", "type", "content_type", "object_id"],
-                condition=models.Q(content_type__isnull=False),
-                name="uniq_point_per_source",
+                fields=["user", "type", "question"],
+                condition=models.Q(question__isnull=False),
+                name="uniq_point_per_question_source",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "type", "question_review"],
+                condition=models.Q(question_review__isnull=False),
+                name="uniq_point_per_review_source",
             ),
         ]
+
+    @property
+    def source(self):
+        """The object that earned these points — or None for
+        source-less system awards."""
+        return self.question or self.question_review
 
     def __str__(self):
         return f"{self.user.get_full_name()} - {self.value} points"

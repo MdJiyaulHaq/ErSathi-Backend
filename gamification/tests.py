@@ -22,7 +22,7 @@ class TestPointsLedger:
             source_obj=question,
         )
         assert point.source == question
-        assert point.content_type.model == "question"
+        assert point.question == question
 
 
 class TestLeaderboard:
@@ -124,8 +124,7 @@ class TestContributionRewards:
         draft_question.submit_for_review()
         point = Point.objects.get(user=author, type=Point.PointType.CONTRIBUTION)
         assert point.value == 5
-        assert point.content_type.model == "question"
-        assert point.object_id == draft_question.pk
+        assert point.question == draft_question
 
     def test_publish_awards_points_and_badge(self, draft_question, author, reviewer1):
         from gamification.models import Badge, UserBadge
@@ -149,7 +148,7 @@ class TestContributionRewards:
             Point.objects.filter(
                 user=author,
                 type=Point.PointType.CONTRIBUTION,
-                content_type__model="question",
+                question__isnull=False,
             ).count()
             == 1  # still just the first submit
         )
@@ -164,5 +163,5 @@ class TestContributionRewards:
         assert not Point.objects.filter(
             user=author,
             type=Point.PointType.CONTRIBUTION,
-            content_type__model="questionreview",
+            question_review__isnull=False,
         ).exists()

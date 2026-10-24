@@ -15,7 +15,6 @@ from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
-from django.contrib.contenttypes.models import ContentType
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
@@ -582,7 +581,6 @@ class Command(BaseCommand):
             )
             stems.append(st)
 
-        q_ct = ContentType.objects.get_for_model(Question)
         questions = []
         for tname, text, opts, diff, expl in QUESTION_BANK:
             topic = topic_map.get(tname)
@@ -796,21 +794,17 @@ class Command(BaseCommand):
         if not TaggedItem.objects.exists():
             for t in tags:
                 for q in rng.sample(questions, min(3, len(questions))):
-                    TaggedItem.objects.create(tag=t, content_type=q_ct, object_id=q.id)
+                    TaggedItem.objects.create(tag=t, question=q)
 
         if not LikedItem.objects.exists():
             for u in users:
                 for q in rng.sample(questions, min(4, len(questions))):
-                    LikedItem.objects.get_or_create(
-                        user=u, content_type=q_ct, object_id=q.id
-                    )
+                    LikedItem.objects.get_or_create(user=u, question=q)
 
         if not BookmarkedItem.objects.exists():
             for u in users:
                 for q in rng.sample(questions, min(3, len(questions))):
-                    BookmarkedItem.objects.get_or_create(
-                        user=u, content_type=q_ct, object_id=q.id
-                    )
+                    BookmarkedItem.objects.get_or_create(user=u, question=q)
 
         if not UserNote.objects.exists():
             for u in users[:8]:
@@ -824,8 +818,7 @@ class Command(BaseCommand):
             for i, u in enumerate(users[:5]):
                 FlaggedItem.objects.create(
                     user=u,
-                    content_type=q_ct,
-                    object_id=questions[i].id,
+                    question=questions[i],
                     reason=reasons[i % len(reasons)],
                     detail="Flagged during review of practice set.",
                 )
@@ -835,16 +828,14 @@ class Command(BaseCommand):
             for i, body in enumerate(COMMENT_BODIES[:9]):
                 c = Comment.objects.create(
                     user=users[i % len(users)],
-                    content_type=q_ct,
-                    object_id=questions[i % len(questions)].id,
+                    question=questions[i % len(questions)],
                     body=body,
                 )
                 parents.append(c)
             for i, body in enumerate(COMMENT_BODIES[9:]):
                 Comment.objects.create(
                     user=users[(i + 3) % len(users)],
-                    content_type=q_ct,
-                    object_id=parents[i].object_id,
+                    question_id=parents[i].question_id,
                     parent=parents[i],
                     body=body,
                 )

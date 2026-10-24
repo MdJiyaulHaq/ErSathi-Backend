@@ -20,14 +20,12 @@ from .serializers import (
 
 
 class BookmarkedItemFilter(django_filters.FilterSet):
-    """?model=question&object_id=123 — bookmark-state lookup without
-    clients needing ContentType ids."""
-
-    model = django_filters.CharFilter(field_name="content_type__model")
+    """?question=123 or ?study_material=456 — bookmark-state lookup
+    straight on the concrete target FKs."""
 
     class Meta:
         model = BookmarkedItem
-        fields = ["model", "object_id", "content_type"]
+        fields = ["question", "study_material"]
 
 
 class TagViewSet(viewsets.ModelViewSet):
@@ -44,11 +42,11 @@ class TagViewSet(viewsets.ModelViewSet):
 class LikedItemViewSet(viewsets.ModelViewSet):
     """Likes are user-owned: everyone manages their own, staff sees all."""
 
-    queryset = LikedItem.objects.select_related("user", "content_type")
+    queryset = LikedItem.objects.select_related("user", "question", "comment")
     serializer_class = LikedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["content_type", "object_id"]
+    filterset_fields = ["question", "comment"]
     search_fields = ["user__username"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
@@ -72,11 +70,13 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
     delete a flag once triaged (staff only).
     """
 
-    queryset = FlaggedItem.objects.select_related("user", "content_type")
+    queryset = FlaggedItem.objects.select_related(
+        "user", "question", "comment", "resolved_by"
+    )
     serializer_class = FlaggedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["content_type", "object_id", "reason", "status"]
+    filterset_fields = ["question", "comment", "reason", "status"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
     pagination_class = PageNumberPagination
@@ -110,7 +110,9 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
 class BookmarkedItemViewSet(viewsets.ModelViewSet):
     """Personal bookmarks — users manage their own saved-for-later queue."""
 
-    queryset = BookmarkedItem.objects.select_related("user", "content_type")
+    queryset = BookmarkedItem.objects.select_related(
+        "user", "question", "study_material"
+    )
     serializer_class = BookmarkedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
@@ -126,9 +128,8 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
         return super().get_queryset().filter(user=self.request.user)
 
     def perform_create(self, serializer):
-        # content_type resolves in validate() — after run_validators —
-        # so the model's unique_together is the backstop; surface the
-        # IntegrityError as a clean 400 rather than a 500.
+        # The conditional unique constraints are the backstop for
+        # duplicates; surface the IntegrityError as a clean 400, not a 500.
         try:
             serializer.save(user=self.request.user)
         except IntegrityError:
@@ -142,7 +143,7 @@ class CommentViewSet(viewsets.ModelViewSet):
     serializer_class = CommentSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["content_type", "object_id", "parent"]
+    filterset_fields = ["question", "study_material", "parent"]
     ordering_fields = ["created_at"]
     ordering = ["created_at"]
     pagination_class = PageNumberPagination
@@ -154,9 +155,9 @@ class CommentViewSet(viewsets.ModelViewSet):
         # reply_count is annotated for the serializer.
         from django.db.models import Count
 
-        return Comment.objects.select_related("user", "content_type").annotate(
-            reply_count=Count("replies", distinct=True)
-        )
+        return Comment.objects.select_related(
+            "user", "question", "study_material", "parent"
+        ).annotate(reply_count=Count("replies", distinct=True))
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

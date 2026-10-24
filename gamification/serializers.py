@@ -53,8 +53,8 @@ class PointSerializer(serializers.ModelSerializer):
             "value",
             "reason",
             "type",
-            "content_type",
-            "object_id",
+            "question",
+            "question_review",
             "created_at",
         ]
         read_only_fields = ["user", "created_at"]

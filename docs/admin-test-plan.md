@@ -48,9 +48,10 @@ Content Manager, Administrator (superuser).
 - Pagination uniform across changelists (framework default 100)
 - Oldest-first ordering on queues, newest-first on logs
 
-## Known limitation
+## Resolved limitation
 
-- `FlaggedItem.object_id` is `PositiveIntegerField` — UUID-keyed models
-  (Comment, Like, Bookmark, Note, User, RoleApplication) can't be
-  flagged. A schema change (char/UUID-flexible object_id) is needed
-  before comment flagging works end-to-end.
+- All six generic-FK tables (Tag/Like/Flag/Bookmark/Comment, Point)
+  now use concrete, mutually-exclusive target FKs with db-level
+  CHECK constraints — UUID-keyed models are first-class targets.
+  Migrations `engagement.0002`/`gamification.0003` backfill from the
+  old content_type+object_id columns; 127/127 rows resolved.

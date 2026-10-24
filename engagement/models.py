@@ -1,13 +1,12 @@
 """User engagement with content: tags, likes, and personal notes.
 
-These models attach to OTHER apps' content generically (via content types)
-or by direct FK (notes), and deliberately depend on no domain app except
-auth and taxonomy/questions for note targets.
+These models attach to OTHER apps' content via concrete, mutually
+exclusive foreign keys — one column per target type with an
+db-level CHECK that exactly one is set. Type-safe, joinable,
+and each target gets real referential integrity.
 """
 
 from django.conf import settings
-from django.contrib.contenttypes.fields import GenericForeignKey
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
@@ -31,22 +30,64 @@ class Tag(models.Model):
 
 
 class TaggedItem(models.Model):
-    """A tag applied to any model instance (question, material, …)."""
+    """A tag applied to a question or study material.
+
+    Exactly one target FK must be set — the arc pattern, enforced
+    in the database (not just model clean) so bad rows can't exist.
+    """
 
     tag = models.ForeignKey(Tag, on_delete=models.CASCADE, related_name="items")
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveIntegerField()
-    content_object = GenericForeignKey()
+    question = models.ForeignKey(
+        "questions.Question",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="tagged_items",
+    )
+    study_material = models.ForeignKey(
+        "study_materials.StudyMaterial",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="tagged_items",
+    )
 
     class Meta:
         verbose_name = "tagged item"
         verbose_name_plural = "tagged items"
-        unique_together = ("tag", "content_type", "object_id")
-        # Generic lookups ("tags on this object") hit this index.
-        indexes = [models.Index(fields=["content_type", "object_id"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, study_material__isnull=True)
+                    | models.Q(question__isnull=True, study_material__isnull=False)
+                ),
+                name="taggeditem_exactly_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["tag", "question"],
+                condition=models.Q(question__isnull=False),
+                name="uniq_tag_per_question",
+            ),
+            models.UniqueConstraint(
+                fields=["tag", "study_material"],
+                condition=models.Q(study_material__isnull=False),
+                name="uniq_tag_per_material",
+            ),
+        ]
+
+    @property
+    def content_object(self):
+        return self.question or self.study_material
+
+    def clean(self):
+        super().clean()
+        if bool(self.question_id) == bool(self.study_material_id):
+            raise ValidationError(
+                "A tag needs exactly one target (question or material)."
+            )
 
     def __str__(self):
-        return f"{self.tag} on {self.content_type.model}#{self.object_id}"
+        return f"{self.tag} on {self.content_object}"
 
 
 class LikedItem(UuidPrimaryKeyModel):
@@ -61,16 +102,55 @@ class LikedItem(UuidPrimaryKeyModel):
         on_delete=models.CASCADE,
         related_name="liked_items",
     )
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveIntegerField()
-    content_object = GenericForeignKey()
+    question = models.ForeignKey(
+        "questions.Question",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="likes",
+    )
+    comment = models.ForeignKey(
+        "engagement.Comment",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="likes",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "liked item"
         verbose_name_plural = "liked items"
-        unique_together = ("user", "content_type", "object_id")
-        indexes = [models.Index(fields=["content_type", "object_id"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, comment__isnull=True)
+                    | models.Q(question__isnull=True, comment__isnull=False)
+                ),
+                name="likeditem_exactly_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "question"],
+                condition=models.Q(question__isnull=False),
+                name="uniq_like_user_question",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "comment"],
+                condition=models.Q(comment__isnull=False),
+                name="uniq_like_user_comment",
+            ),
+        ]
+
+    @property
+    def content_object(self):
+        return self.question or self.comment
+
+    def clean(self):
+        super().clean()
+        if bool(self.question_id) == bool(self.comment_id):
+            raise ValidationError(
+                "A like needs exactly one target (question or comment)."
+            )
 
     def __str__(self):
         return f"{self.user} liked {self.content_object}"
@@ -155,9 +235,20 @@ class FlaggedItem(UuidPrimaryKeyModel):
         on_delete=models.CASCADE,
         related_name="flags",
     )
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveIntegerField()
-    content_object = GenericForeignKey()
+    question = models.ForeignKey(
+        "questions.Question",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="flags",
+    )
+    comment = models.ForeignKey(
+        "engagement.Comment",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="flags",
+    )
     reason = models.CharField(max_length=20, choices=Reason.choices)
     detail = models.TextField(blank=True)
     status = models.CharField(
@@ -177,12 +268,27 @@ class FlaggedItem(UuidPrimaryKeyModel):
         verbose_name = "flagged item"
         verbose_name_plural = "flagged items"
         ordering = ["-created_at"]
-        # One flag per user per object — duplicates add noise, not signal.
-        unique_together = ("user", "content_type", "object_id")
-        indexes = [
-            models.Index(fields=["content_type", "object_id"]),
-            models.Index(fields=["status", "created_at"]),
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, comment__isnull=True)
+                    | models.Q(question__isnull=True, comment__isnull=False)
+                ),
+                name="flaggeditem_exactly_one_target",
+            ),
+            # One flag per user per object — duplicates add noise, not signal.
+            models.UniqueConstraint(
+                fields=["user", "question"],
+                condition=models.Q(question__isnull=False),
+                name="uniq_flag_user_question",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "comment"],
+                condition=models.Q(comment__isnull=False),
+                name="uniq_flag_user_comment",
+            ),
         ]
+        indexes = [models.Index(fields=["status", "created_at"])]
 
     def _transition(self, status, by):
         """Shared stamping for all triage moves — status, resolver,
@@ -208,8 +314,19 @@ class FlaggedItem(UuidPrimaryKeyModel):
             raise ValidationError("This flag is already decided.")
         self._transition(self.Status.DISMISSED, by)
 
+    @property
+    def content_object(self):
+        return self.question or self.comment
+
+    def clean(self):
+        super().clean()
+        if bool(self.question_id) == bool(self.comment_id):
+            raise ValidationError(
+                "A flag needs exactly one target (question or comment)."
+            )
+
     def __str__(self):
-        return f"{self.user} flagged {self.content_type.model}#{self.object_id}"
+        return f"{self.user} flagged {self.content_object}"
 
 
 class BookmarkedItem(UuidPrimaryKeyModel):
@@ -224,20 +341,59 @@ class BookmarkedItem(UuidPrimaryKeyModel):
         on_delete=models.CASCADE,
         related_name="bookmarks",
     )
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveIntegerField()
-    content_object = GenericForeignKey()
+    question = models.ForeignKey(
+        "questions.Question",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="bookmarks",
+    )
+    study_material = models.ForeignKey(
+        "study_materials.StudyMaterial",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="bookmarks",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "bookmarked item"
         verbose_name_plural = "bookmarked items"
         ordering = ["-created_at"]
-        unique_together = ("user", "content_type", "object_id")
-        indexes = [models.Index(fields=["content_type", "object_id"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, study_material__isnull=True)
+                    | models.Q(question__isnull=True, study_material__isnull=False)
+                ),
+                name="bookmarkeditem_exactly_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "question"],
+                condition=models.Q(question__isnull=False),
+                name="uniq_bookmark_user_question",
+            ),
+            models.UniqueConstraint(
+                fields=["user", "study_material"],
+                condition=models.Q(study_material__isnull=False),
+                name="uniq_bookmark_user_material",
+            ),
+        ]
+
+    @property
+    def content_object(self):
+        return self.question or self.study_material
+
+    def clean(self):
+        super().clean()
+        if bool(self.question_id) == bool(self.study_material_id):
+            raise ValidationError(
+                "A bookmark needs exactly one target (question or material)."
+            )
 
     def __str__(self):
-        return f"{self.user} bookmarked {self.content_type.model}#{self.object_id}"
+        return f"{self.user} bookmarked {self.content_object}"
 
 
 class Comment(UuidPrimaryKeyModel):
@@ -253,9 +409,20 @@ class Comment(UuidPrimaryKeyModel):
         on_delete=models.CASCADE,
         related_name="comments",
     )
-    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
-    object_id = models.PositiveIntegerField()
-    content_object = GenericForeignKey()
+    question = models.ForeignKey(
+        "questions.Question",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="comments",
+    )
+    study_material = models.ForeignKey(
+        "study_materials.StudyMaterial",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="comments",
+    )
     parent = models.ForeignKey(
         "self",
         on_delete=models.CASCADE,
@@ -272,20 +439,34 @@ class Comment(UuidPrimaryKeyModel):
         verbose_name = "comment"
         verbose_name_plural = "comments"
         ordering = ["created_at"]
-        indexes = [
-            models.Index(fields=["content_type", "object_id"]),
-            models.Index(fields=["parent"]),
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, study_material__isnull=True)
+                    | models.Q(question__isnull=True, study_material__isnull=False)
+                ),
+                name="comment_exactly_one_target",
+            ),
         ]
+        indexes = [models.Index(fields=["parent"])]
+
+    @property
+    def content_object(self):
+        return self.question or self.study_material
 
     def clean(self):
         super().clean()
+        if bool(self.question_id) == bool(self.study_material_id):
+            raise ValidationError(
+                "A comment needs exactly one target (question or material)."
+            )
         if not self.parent_id:
             return
-        # A reply must discuss the same object as its parent — no
-        # cross-object threads.
+        # A reply must discuss the same object as its parent — compare
+        # the concrete target FKs, no cross-object threads.
         if (
-            self.parent.content_type_id != self.content_type_id
-            or self.parent.object_id != self.object_id
+            self.parent.question_id != self.question_id
+            or self.parent.study_material_id != self.study_material_id
         ):
             raise ValidationError(
                 "A reply must target the same object as its parent comment."
@@ -294,4 +475,4 @@ class Comment(UuidPrimaryKeyModel):
             raise ValidationError("Replies can only nest one level deep.")
 
     def __str__(self):
-        return f"{self.user} on {self.content_type.model}#{self.object_id}"
+        return f"{self.user} on {self.content_object}"

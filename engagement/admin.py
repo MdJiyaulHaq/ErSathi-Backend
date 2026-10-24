@@ -33,17 +33,17 @@ class TagAdmin(admin.ModelAdmin):
 
 @admin.register(TaggedItem)
 class TaggedItemAdmin(admin.ModelAdmin):
-    list_display = ["tag", "content_type", "object_id", "content_object"]
-    list_filter = ["content_type"]
+    list_display = ["tag", "question", "study_material", "content_object"]
+    list_filter = ["question__chapter__subject", "study_material__subject"]
     search_fields = ["tag__label"]
-    list_select_related = ("tag", "content_type")
+    list_select_related = ("tag", "question", "study_material")
 
 
 @admin.register(LikedItem)
 class LikedItemAdmin(admin.ModelAdmin):
-    list_display = ["user", "content_type", "object_id", "created_at"]
-    list_filter = ["content_type"]
-    list_select_related = ("user", "content_type")
+    list_display = ["user", "question", "comment", "created_at"]
+    search_fields = ["user__username"]
+    list_select_related = ("user", "question", "comment")
 
 
 @admin.register(FlaggedItem)
@@ -59,9 +59,9 @@ class FlaggedItemAdmin(ModelAdmin):
         "resolved_by",
         "row_actions",
     ]
-    list_filter = ["status", "reason", "content_type", "created_at"]
+    list_filter = ["status", "reason", "created_at"]
     search_fields = ["user__username", "detail"]
-    list_select_related = ("user", "content_type", "resolved_by")
+    list_select_related = ("user", "question", "comment", "resolved_by")
     ordering = ("created_at",)
     # Status is transition-only everywhere — changelist chips and
     # detail buttons are the sole paths so resolved_by/resolved_at
@@ -183,12 +183,12 @@ class FlaggedItemAdmin(ModelAdmin):
             return "—"
         return format_html("{}" * len(chips), *chips)
 
-    @admin.display(description="Flagged content", ordering="content_type")
+    @admin.display(description="Flagged content")
     def target(self, obj):
         """One-click hop to the flagged object's change page."""
         target = obj.content_object
         if target is None:
-            return f"{obj.content_type} #{obj.object_id} (deleted)"
+            return "(deleted target)"
         try:
             url = reverse(
                 f"admin:{target._meta.app_label}_{target._meta.model_name}_change",
@@ -201,26 +201,26 @@ class FlaggedItemAdmin(ModelAdmin):
 
 @admin.register(BookmarkedItem)
 class BookmarkedItemAdmin(admin.ModelAdmin):
-    list_display = ["user", "content_type", "object_id", "created_at"]
-    list_filter = ["content_type", "created_at"]
+    list_display = ["user", "question", "study_material", "created_at"]
+    list_filter = ["created_at"]
     search_fields = ["user__username"]
-    list_select_related = ("user", "content_type")
+    list_select_related = ("user", "question", "study_material")
 
 
 @admin.register(Comment)
 class CommentAdmin(ModelAdmin):
     list_display = [
         "user",
-        "content_type",
-        "object_id",
+        "question",
+        "study_material",
         "parent",
         "is_deleted",
         "created_at",
         "row_actions",
     ]
-    list_filter = ["is_deleted", "content_type", "created_at"]
+    list_filter = ["is_deleted", "created_at"]
     search_fields = ["user__username", "body"]
-    list_select_related = ("user", "content_type", "parent")
+    list_select_related = ("user", "question", "study_material", "parent")
     ordering = ("-created_at",)
     actions_detail = ["hide_detail", "restore_detail"]
 

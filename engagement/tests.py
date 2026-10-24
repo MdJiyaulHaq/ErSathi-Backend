@@ -1,7 +1,6 @@
 """Tests for the engagement app: likes ownership, notes, tags."""
 
 import pytest
-from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 
 from engagement.models import (
@@ -14,7 +13,6 @@ from engagement.models import (
     UserNote,
 )
 from questions.models import Question
-from taxonomy.models import Subject
 
 pytestmark = pytest.mark.django_db
 
@@ -23,23 +21,17 @@ class TestLikes:
     """Likes are owned by User directly (the old model pointed at
     StudentProfile — the platform's one ownership anomaly)."""
 
-    def test_user_owns_like_directly(self, user, subject):
-        like = LikedItem.objects.create(
-            user=user,
-            content_type=ContentType.objects.get_for_model(Subject),
-            object_id=subject.pk,
-        )
+    def test_user_owns_like_directly(self, user, question):
+        like = LikedItem.objects.create(user=user, question=question)
         assert like.user == user
 
-    def test_duplicate_like_rejected(self, user, subject):
-        ct = ContentType.objects.get_for_model(Subject)
-        LikedItem.objects.create(user=user, content_type=ct, object_id=subject.pk)
+    def test_duplicate_like_rejected(self, user, question):
+        LikedItem.objects.create(user=user, question=question)
         with pytest.raises(Exception):
-            LikedItem.objects.create(user=user, content_type=ct, object_id=subject.pk)
+            LikedItem.objects.create(user=user, question=question)
 
-    def test_staff_and_owner_scoping(self, api, user, staff_user, subject):
-        ct = ContentType.objects.get_for_model(Subject)
-        LikedItem.objects.create(user=user, content_type=ct, object_id=subject.pk)
+    def test_staff_and_owner_scoping(self, api, user, staff_user, question):
+        LikedItem.objects.create(user=user, question=question)
 
         api.force_authenticate(user)
         response = api.get("/api/v1/likes/")
@@ -79,61 +71,51 @@ class TestUserNote:
 
 
 class TestTags:
-    def test_tag_and_tagged_item(self, subject):
+    def test_tag_and_tagged_item(self, question):
         tag = Tag.objects.create(label="High Yield")
-        item = TaggedItem.objects.create(
-            tag=tag,
-            content_type=ContentType.objects.get_for_model(Subject),
-            object_id=subject.pk,
-        )
+        item = TaggedItem.objects.create(tag=tag, question=question)
         assert tag.slug == "high-yield"
-        assert item.content_object == subject
+        assert item.question == question
 
-    def test_duplicate_tagging_rejected(self, subject):
+    def test_duplicate_tagging_rejected(self, question):
         tag = Tag.objects.create(label="Revision")
-        ct = ContentType.objects.get_for_model(Subject)
-        TaggedItem.objects.create(tag=tag, content_type=ct, object_id=subject.pk)
+        TaggedItem.objects.create(tag=tag, question=question)
         with pytest.raises(Exception):
-            TaggedItem.objects.create(tag=tag, content_type=ct, object_id=subject.pk)
-
-
-def _question_ct(question):
-    return ContentType.objects.get_for_model(Question), question.pk
+            TaggedItem.objects.create(tag=tag, question=question)
 
 
 class TestFlaggedItem:
-    """Content reports: generic, one flag per user per object."""
+    """Content reports: one flag per user per object (question or comment)."""
 
     def test_flag_question(self, user, question):
-        ct, oid = _question_ct(question)
         flag = FlaggedItem.objects.create(
             user=user,
-            content_type=ct,
-            object_id=oid,
+            question=question,
             reason=FlaggedItem.Reason.WRONG_ANSWER,
             detail="option B is wrong",
         )
         assert flag.status == FlaggedItem.Status.OPEN
-        assert flag.content_object == question
+        assert flag.question == question
+
+    def test_flag_comment(self, user, question):
+        comment = Comment.objects.create(user=user, question=question, body="x")
+        flag = FlaggedItem.objects.create(
+            user=user, comment=comment, reason="inappropriate"
+        )
+        assert flag.comment == comment
+
+    def test_flag_requires_exactly_one_target(self, user, question):
+        with pytest.raises(Exception):
+            FlaggedItem.objects.create(user=user, reason="typo")
 
     def test_duplicate_flag_rejected(self, user, question):
-        ct, oid = _question_ct(question)
-        FlaggedItem.objects.create(
-            user=user, content_type=ct, object_id=oid, reason="typo"
-        )
+        FlaggedItem.objects.create(user=user, question=question, reason="typo")
         with pytest.raises(Exception):
-            FlaggedItem.objects.create(
-                user=user, content_type=ct, object_id=oid, reason="other"
-            )
+            FlaggedItem.objects.create(user=user, question=question, reason="other")
 
     def test_owner_scoping(self, api, user, staff_user, question):
-        ct, oid = _question_ct(question)
-        FlaggedItem.objects.create(
-            user=user, content_type=ct, object_id=oid, reason="typo"
-        )
-        FlaggedItem.objects.create(
-            user=staff_user, content_type=ct, object_id=oid, reason="other"
-        )
+        FlaggedItem.objects.create(user=user, question=question, reason="typo")
+        FlaggedItem.objects.create(user=staff_user, question=question, reason="other")
 
         api.force_authenticate(user)
         response = api.get("/api/v1/flags/")
@@ -145,13 +127,11 @@ class TestFlaggedItem:
         assert response.data["count"] == 2
 
     def test_status_is_not_writable_by_flagger(self, api, user, question):
-        ct, oid = _question_ct(question)
         api.force_authenticate(user)
         response = api.post(
             "/api/v1/flags/",
             {
-                "content_type": ct.pk,
-                "object_id": oid,
+                "question": question.pk,
                 "reason": "wrong_answer",
                 "status": "resolved",  # ignored — reporter can't self-resolve
             },
@@ -166,20 +146,17 @@ class TestBookmarkedItem:
     """Personal save-for-later queue, generic like likes."""
 
     def test_bookmark_question(self, user, question):
-        ct, oid = _question_ct(question)
-        mark = BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
-        assert mark.content_object == question
+        mark = BookmarkedItem.objects.create(user=user, question=question)
+        assert mark.question == question
 
     def test_duplicate_bookmark_rejected(self, user, question):
-        ct, oid = _question_ct(question)
-        BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
+        BookmarkedItem.objects.create(user=user, question=question)
         with pytest.raises(Exception):
-            BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
+            BookmarkedItem.objects.create(user=user, question=question)
 
     def test_owner_scoping(self, api, user, staff_user, question):
-        ct, oid = _question_ct(question)
-        BookmarkedItem.objects.create(user=user, content_type=ct, object_id=oid)
-        BookmarkedItem.objects.create(user=staff_user, content_type=ct, object_id=oid)
+        BookmarkedItem.objects.create(user=user, question=question)
+        BookmarkedItem.objects.create(user=staff_user, question=question)
 
         api.force_authenticate(user)
         response = api.get("/api/v1/bookmarks/")
@@ -195,51 +172,31 @@ class TestComment:
     """Threaded discussion: one-level nesting, same-target replies."""
 
     def test_top_level_and_reply(self, user, question):
-        ct, oid = _question_ct(question)
-        parent = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, body="parent"
-        )
+        parent = Comment.objects.create(user=user, question=question, body="parent")
         reply = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, parent=parent, body="reply"
+            user=user, question=question, parent=parent, body="reply"
         )
         reply.full_clean()  # clean() rules must pass
         assert parent.replies.count() == 1
 
     def test_reply_nesting_limited_to_one_level(self, user, question):
-        ct, oid = _question_ct(question)
-        parent = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, body="a"
-        )
+        parent = Comment.objects.create(user=user, question=question, body="a")
         reply = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, parent=parent, body="b"
+            user=user, question=question, parent=parent, body="b"
         )
-        nested = Comment(
-            user=user, content_type=ct, object_id=oid, parent=reply, body="c"
-        )
+        nested = Comment(user=user, question=question, parent=reply, body="c")
         with pytest.raises(ValidationError):
             nested.full_clean()
 
     def test_cross_object_reply_rejected(self, user, question, chapter):
-        ct, oid = _question_ct(question)
-        parent = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, body="on q1"
-        )
+        parent = Comment.objects.create(user=user, question=question, body="on q1")
         other = Question.objects.create(chapter=chapter, text="other?")
-        stray = Comment(
-            user=user,
-            content_type=ct,
-            object_id=other.pk,
-            parent=parent,
-            body="wrong thread",
-        )
+        stray = Comment(user=user, question=other, parent=parent, body="wrong thread")
         with pytest.raises(ValidationError):
             stray.full_clean()
 
     def test_public_read_and_soft_delete(self, api, user, staff_user, question):
-        ct, oid = _question_ct(question)
-        comment = Comment.objects.create(
-            user=user, content_type=ct, object_id=oid, body="visible"
-        )
+        comment = Comment.objects.create(user=user, question=question, body="visible")
         # Public discussion — anyone authenticated reads all comments.
         api.force_authenticate(staff_user)
         response = api.get("/api/v1/comments/")
