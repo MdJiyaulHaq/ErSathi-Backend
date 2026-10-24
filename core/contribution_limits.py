@@ -30,11 +30,22 @@ REVIEW_LIMIT_CONTENT_MANAGER = 30
 
 
 def is_verified_contributor(user):
-    """Contributor whose application was approved — the higher tier."""
-    return user.role_applications.filter(
-        target_role=RoleApplication.TargetRole.CONTRIBUTOR,
-        status=RoleApplication.Status.APPROVED,
-    ).exists()
+    """Contributor whose application was approved — the higher tier.
+
+    Membership is required too: verified is a tier *of* contributor,
+    not a standalone state. An admin removing the user's groups
+    demotes them even though the approved application stays on
+    record — without the group check the status API reports
+    verified-but-not-contributor and the UI renders contradictory
+    states at once.
+    """
+    return (
+        is_contributor(user)
+        and user.role_applications.filter(
+            target_role=RoleApplication.TargetRole.CONTRIBUTOR,
+            status=RoleApplication.Status.APPROVED,
+        ).exists()
+    )
 
 
 def _today():

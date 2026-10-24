@@ -254,6 +254,18 @@ class TestRoleApplication:
             user=user, message__icontains="contributor"
         ).exists()
 
+    def test_group_removal_demotes_verified(self, pending_app, user, staff_user):
+        """Admin removing the user's groups demotes them even though
+        the approved application stays on record — verified is a
+        tier of contributor, not a standalone state. The status API
+        must not report verified-but-not-contributor."""
+        pending_app.decide(staff_user, approve=True)
+        assert is_verified_contributor(user)
+        user.groups.clear()
+        assert not is_verified_contributor(user)
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
+
     def test_approve_cm_grants_group(self, pending_app, user, staff_user):
         pending_app.decide(staff_user, approve=True)
         cm = RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)

@@ -265,6 +265,7 @@ class RoleApplication(UuidPrimaryKeyModel):
         ineligible combos surface as form errors, while apply() enforces
         the same rule at creation.
         """
+        from core.contribution_limits import is_verified_contributor
         from core.permissions import (
             CONTENT_MANAGER_GROUP,
             CONTRIBUTOR_GROUP,
@@ -299,11 +300,10 @@ class RoleApplication(UuidPrimaryKeyModel):
                 raise ValidationError(
                     {"target_role": "You are already a content manager."}
                 )
-            if not cls.objects.filter(
-                user=user,
-                target_role=cls.TargetRole.CONTRIBUTOR,
-                status=cls.Status.APPROVED,
-            ).exists():
+            # Verified = Contributor member + approved application.
+            # Group removal demotes the user even with the approved
+            # app on record — raw record lookups miss that.
+            if not is_verified_contributor(user):
                 raise ValidationError(
                     {
                         "target_role": (
