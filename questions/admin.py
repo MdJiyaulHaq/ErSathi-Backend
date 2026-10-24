@@ -5,9 +5,9 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin, TabularInline
-from unfold.decorators import action
+from unfold.decorators import action, display
 
-from core.admin_helpers import action_chip, back_to_referer, modal_attrs
+from core.admin_helpers import action_chip, back_to_referer, modal_attrs, status_badge
 from core.permissions import is_privileged
 
 from .models import AnswerOption, Question, QuestionReview, QuestionStem
@@ -44,11 +44,20 @@ class QuestionReviewInline(TabularInline):
     model = QuestionReview
     extra = 0
     can_delete = False
-    readonly_fields = ["step", "reviewer", "decision", "comment", "created_at"]
-    fields = ["step", "reviewer", "decision", "comment", "created_at"]
+    readonly_fields = ["step", "reviewer", "decision_badge", "comment", "created_at"]
+    fields = ["step", "reviewer", "decision_badge", "comment", "created_at"]
 
     def has_add_permission(self, request, obj=None):
         return False  # reviews are recorded via the workflow only
+
+    @admin.display(description="Decision")
+    def decision_badge(self, obj):
+        if obj is None or not obj.decision:
+            return "—"
+        return status_badge(
+            obj.get_decision_display(),
+            "success" if obj.decision == QuestionReview.Decision.APPROVED else "danger",
+        )
 
 
 @admin.register(Question)
@@ -70,7 +79,7 @@ class QuestionAdmin(ModelAdmin):
         "subject",
         "difficulty",
         "marks",
-        "status",
+        "status_badge_col",
         "author",
         "created_at",
         "row_actions",
@@ -126,7 +135,7 @@ class QuestionAdmin(ModelAdmin):
             )
         if obj.status == Question.Status.IN_REVIEW:
             if not is_reviewer:
-                return "Pending approval"
+                return status_badge("Pending approval", "warning")
             return format_html(
                 "{}{}",
                 action_chip(
@@ -159,8 +168,23 @@ class QuestionAdmin(ModelAdmin):
                 ),
             )
         if obj.status == Question.Status.PUBLISHED and not is_reviewer:
-            return "Approved"
+            return status_badge("Approved", "success")
         return "—"
+
+    @display(
+        description="Status",
+        ordering="status",
+        label={
+            "Draft": "default",
+            "In review": "warning",
+            "Published": "success",
+            "Retired": "danger",
+        },
+    )
+    def status_badge_col(self, obj):
+        """Colored status pill — yellow in review, green published,
+        red retired. Same palette every status surface uses."""
+        return obj.get_status_display()
 
     @admin.display(description="Question", ordering="text")
     def short_text(self, obj):
@@ -484,14 +508,33 @@ class QuestionReviewAdmin(admin.ModelAdmin):
     """Audit log — read-only by design; rows are created only by
     `Question.record_review`."""
 
-    list_display = ["question", "step", "reviewer", "decision", "created_at"]
+    list_display = [
+        "question",
+        "step",
+        "reviewer",
+        "decision_badge",
+        "created_at",
+    ]
     list_filter = ["step", "decision"]
     search_fields = ["question__text", "comment"]
     list_select_related = ("question", "reviewer")
-    readonly_fields = ["question", "step", "reviewer", "decision", "comment"]
+    readonly_fields = [
+        "question",
+        "step",
+        "reviewer",
+        "decision_badge",
+        "comment",
+    ]
 
     def has_add_permission(self, request):
         return False
+
+    @admin.display(description="Decision", ordering="decision")
+    def decision_badge(self, obj):
+        return status_badge(
+            obj.get_decision_display(),
+            "success" if obj.decision == QuestionReview.Decision.APPROVED else "danger",
+        )
 
     def has_change_permission(self, request, obj=None):
         return False

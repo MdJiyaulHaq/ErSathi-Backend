@@ -6,9 +6,9 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
-from unfold.decorators import action
+from unfold.decorators import action, display
 
-from core.admin_helpers import action_chip, back_to_referer, modal_attrs
+from core.admin_helpers import action_chip, back_to_referer, modal_attrs, status_badge
 from core.permissions import is_admin
 
 from .models import Notification, RoleApplication, StudentProfile, User
@@ -165,7 +165,7 @@ class RoleApplicationAdmin(ModelAdmin):
     list_display = (
         "user",
         "target_role",
-        "status",
+        "status_badge_col",
         "decided_by",
         "created_at",
         "row_actions",
@@ -189,12 +189,33 @@ class RoleApplicationAdmin(ModelAdmin):
     class Media:
         js = ("admin/js/action-modal.js",)
 
+    @display(
+        description="Status",
+        ordering="status",
+        label={
+            "Pending": "warning",
+            "Approved": "success",
+            "Rejected": "danger",
+        },
+    )
+    def status_badge_col(self, obj):
+        """Yellow pending, green approved, red rejected — same palette
+        as the question workflow statuses."""
+        return obj.get_status_display()
+
     @admin.display(description="Actions")
     def row_actions(self, obj):
         """State-aware action chips — pending rows get Approve and
-        Reject; decided rows show nothing."""
+        Reject; decided rows show the outcome pill."""
         if obj.status != RoleApplication.Status.PENDING:
-            return "—"
+            return status_badge(
+                obj.get_status_display(),
+                (
+                    "success"
+                    if obj.status == RoleApplication.Status.APPROVED
+                    else "danger"
+                ),
+            )
         return format_html(
             "{}{}",
             action_chip(

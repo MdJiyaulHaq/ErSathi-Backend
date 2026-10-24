@@ -29,6 +29,38 @@ CHIP_VARIANTS = {
 }
 
 
+# Status-pill tones — mirror unfold/helpers/label.html so badges look
+# identical whether they come from `display(label=)` or these helpers.
+STATUS_TONES = {
+    "info": "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400",
+    "danger": "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400",
+    "warning": (
+        "bg-orange-100 text-orange-700 " "dark:bg-orange-500/20 dark:text-orange-400"
+    ),
+    "success": (
+        "bg-green-100 text-green-700 " "dark:bg-green-500/20 dark:text-green-400"
+    ),
+    "primary": (
+        "bg-primary-100 text-primary-700 "
+        "dark:bg-primary-500/20 dark:text-primary-400"
+    ),
+    "default": "bg-base-500/8 text-base-700 dark:bg-base-500/20 dark:text-base-200",
+}
+
+
+def status_badge(text, tone="default"):
+    """Render a non-clickable status pill — same markup unfold uses for
+    `display(label=...)` columns, for places that build HTML by hand
+    (row_actions fallback text, inline readonly fields)."""
+    return format_html(
+        '<span class="inline-block font-semibold h-6 leading-6 px-2 '
+        'rounded-default text-[11px] uppercase whitespace-nowrap {}">'
+        "{}</span>",
+        STATUS_TONES[tone],
+        text,
+    )
+
+
 def action_chip(url, label, variant="neutral", attrs="", gap=True):
     """Render one action chip as a link.
 
