@@ -105,7 +105,10 @@ class QuestionAdmin(ModelAdmin):
 
     @admin.display(description="Actions")
     def row_actions(self, obj):
-        """State-aware action chips — only valid transitions render."""
+        """State-aware action chips — reviewers get the workflow gates;
+        authors see where their question sits in the pipeline instead."""
+        request = getattr(self, "_request", None)
+        is_reviewer = request is not None and is_privileged(request.user)
         if obj.status == Question.Status.DRAFT:
             return action_chip(
                 reverse(
@@ -122,6 +125,8 @@ class QuestionAdmin(ModelAdmin):
                 gap=False,
             )
         if obj.status == Question.Status.IN_REVIEW:
+            if not is_reviewer:
+                return "Pending approval"
             return format_html(
                 "{}{}",
                 action_chip(
@@ -153,6 +158,8 @@ class QuestionAdmin(ModelAdmin):
                     gap=False,
                 ),
             )
+        if obj.status == Question.Status.PUBLISHED and not is_reviewer:
+            return "Approved"
         return "—"
 
     @admin.display(description="Question", ordering="text")
@@ -170,6 +177,9 @@ class QuestionAdmin(ModelAdmin):
     # -- Scoping ---------------------------------------------------
 
     def get_queryset(self, request):
+        # Display columns only receive the row — row_actions needs the
+        # viewer to decide between workflow chips and status text.
+        self._request = request
         qs = super().get_queryset(request)
         if is_privileged(request.user):
             return qs
@@ -199,6 +209,11 @@ class QuestionAdmin(ModelAdmin):
         return is_privileged(request.user) and super().has_delete_permission(
             request, obj
         )
+
+    def has_review_permission(self, request, obj=None):
+        """Review gates (approve/reject) belong to Content Managers and
+        Admins only — contributors author, they never decide."""
+        return is_privileged(request.user)
 
     def get_form(self, request, obj=None, **kwargs):
         # Bind the request user so the daily contribution cap surfaces as
@@ -266,6 +281,7 @@ class QuestionAdmin(ModelAdmin):
     @action(
         description="Approve and publish",
         url_path="approve",
+        permissions=["review"],
         attrs={
             "data-modal": "",
             "data-title": "Approve question",
@@ -295,6 +311,7 @@ class QuestionAdmin(ModelAdmin):
     @action(
         description="Reject back to draft",
         url_path="reject",
+        permissions=["review"],
         attrs={
             "data-modal": "",
             "data-field": "reject_comment",
@@ -365,7 +382,7 @@ class QuestionAdmin(ModelAdmin):
 
     @admin.action(
         description="Approve selected questions (publish)",
-        permissions=["change"],
+        permissions=["review"],
     )
     def approve_gate(self, request, queryset):
         if not is_privileged(request.user):
@@ -399,7 +416,7 @@ class QuestionAdmin(ModelAdmin):
 
     @admin.action(
         description="Reject selected questions (comment required)",
-        permissions=["change"],
+        permissions=["review"],
     )
     def reject_gate(self, request, queryset):
         if not is_privileged(request.user):
