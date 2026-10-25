@@ -356,6 +356,17 @@ SPECTACULAR_SETTINGS = {
         {"url": "http://localhost:8000", "description": "Local Development"},
         {"url": "https://api.ersathi.com", "description": "Production"},
     ],
+    # Five models each define a `status` TextChoices — name them
+    # explicitly so the schema doesn't collapse them to
+    # "Status644Enum". ExamAttempt.Status and PracticeSession.Status
+    # share identical values and merge into one component, so a
+    # single neutral name covers both.
+    "ENUM_NAME_OVERRIDES": {
+        "QuestionStatusEnum": "questions.models.Question.Status",
+        "RoleApplicationStatusEnum": "core.models.RoleApplication.Status",
+        "AttemptStatusEnum": "assessments.models.ExamAttempt.Status",
+        "FlaggedItemStatusEnum": "engagement.models.FlaggedItem.Status",
+    },
 }
 
 # ============================================================================
