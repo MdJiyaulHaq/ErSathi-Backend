@@ -39,6 +39,16 @@ api_v1_patterns = [
     path("", include("engagement.urls")),
     path("auth/", include("djoser.urls")),
     path("auth/", include("djoser.urls.jwt")),
+]
+
+# Social OAuth (Google) — only mounted when credentials exist so a
+# misconfigured deploy 404s cleanly instead of raising at request time.
+if settings.SOCIAL_AUTH_GOOGLE_OAUTH2_KEY:
+    api_v1_patterns += [
+        path("auth/", include("djoser.social.urls")),
+    ]
+
+api_v1_patterns += [
     # API documentation
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path("docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="docs"),

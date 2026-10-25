@@ -61,6 +61,8 @@ THIRD_PARTY_APPS = [
     "drf_spectacular",
     # Authentication
     "djoser",
+    # Social login (Google OAuth2 via djoser.social)
+    "social_django",
     # Content Management
     "django_ckeditor_5",
     # API Tools
@@ -93,7 +95,21 @@ AUTH_USER_MODEL = "core.User"
 
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
+    # Google OAuth2 — djoser.social drives the authorization-code
+    # exchange; this backend maps the Google profile onto User.
+    "social_core.backends.google.GoogleOAuth2",
 ]
+
+# ----------------------------------------------------------------------------
+# Google OAuth2 — create a client in Google Cloud Console, set the env
+# vars, done. With no key configured the /auth/o/ endpoints simply 404.
+# ----------------------------------------------------------------------------
+SOCIAL_AUTH_GOOGLE_OAUTH2_KEY = os.environ.get("GOOGLE_OAUTH_CLIENT_ID", "")
+SOCIAL_AUTH_GOOGLE_OAUTH2_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
+# The only URI Google may bounce back to — the frontend's callback page.
+SOCIAL_AUTH_ALLOWED_REDIRECT_URIS = [f"{FRONTEND_URL}/auth/callback"]
+# Ask for exactly what we use — email + basic profile.
+SOCIAL_AUTH_GOOGLE_OAUTH2_SCOPE = ["openid", "email", "profile"]
 
 # ============================================================================
 # MIDDLEWARE
@@ -285,6 +301,11 @@ DJOSER = {
     "PASSWORD_RESET_CONFIRM_URL": (
         f"{FRONTEND_URL}/reset-password?uid={{uid}}&token={{token}}"
     ),
+    # djoser.social validates the callback URI against its OWN conf
+    # object (this dict), not the top-level setting — both must exist:
+    # this one for ProviderAuthView's check, the top-level copy for
+    # social_core's redirect sanitization during the callback.
+    "SOCIAL_AUTH_ALLOWED_REDIRECT_URIS": [f"{FRONTEND_URL}/auth/callback"],
 }
 
 # ============================================================================
@@ -316,6 +337,11 @@ EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in (
 # Password-reset link lifetime — Django defaults to 3 days; one hour
 # keeps the emailed-token window tight.
 PASSWORD_RESET_TIMEOUT = 60 * 60
+
+# Social auth stores the OAuth state nonce in the session — the
+# cross-origin callback fetch needs credentials, and Lax still allows
+# the top-level GET redirect back from Google.
+SESSION_COOKIE_SAMESITE = "Lax"
 
 # ============================================================================
 # SPECTACULAR (DRF API DOCUMENTATION)
