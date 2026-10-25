@@ -270,6 +270,30 @@ class TestRoleApplication:
         with pytest.raises(ValidationError):
             RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
 
+    def test_reapplication_suspends_verified_tier(self, pending_app, user, staff_user):
+        """Demotion + re-application puts the user back at the
+        unverified cap — the *latest* application decides the tier,
+        not any historical approval. Otherwise a pending applicant
+        keeps the 20/day cap while the UI shows 'pending'."""
+        pending_app.decide(staff_user, approve=True)
+        assert is_verified_contributor(user)
+
+        # Demote by removing the group; the old approval stays on
+        # record (see test_group_removal_demotes_verified).
+        user.groups.clear()
+
+        reapp = RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        assert reapp.status == RoleApplication.Status.PENDING
+        assert not is_verified_contributor(user)
+        assert contribution_cap(user) == 10
+        # Pending review must also gate Content Manager requests.
+        with pytest.raises(ValidationError):
+            RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)
+
+        reapp.decide(staff_user, approve=True)
+        assert is_verified_contributor(user)
+        assert contribution_cap(user) == 20
+
     def test_approve_cm_grants_group(self, pending_app, user, staff_user):
         pending_app.decide(staff_user, approve=True)
         cm = RoleApplication.apply(user, RoleApplication.TargetRole.CONTENT_MANAGER)

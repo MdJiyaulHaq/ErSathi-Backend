@@ -30,7 +30,14 @@ REVIEW_LIMIT_CONTENT_MANAGER = 30
 
 
 def is_verified_contributor(user):
-    """Contributor whose application was approved — the higher tier.
+    """Contributor whose *latest* application is approved — the higher tier.
+
+    Verification tracks the newest contributor application, not any
+    historical approval: a demoted contributor who re-applies returns
+    to the unverified cap until staff decide the fresh request. An
+    ``exists(approved)`` check would let that pending applicant keep
+    the 20/day tier off a stale approval — while the UI simultaneously
+    reports the application as pending.
 
     Membership is required too: verified is a tier *of* contributor,
     not a standalone state. An admin removing the user's groups
@@ -39,13 +46,16 @@ def is_verified_contributor(user):
     verified-but-not-contributor and the UI renders contradictory
     states at once.
     """
-    return (
-        is_contributor(user)
-        and user.role_applications.filter(
-            target_role=RoleApplication.TargetRole.CONTRIBUTOR,
-            status=RoleApplication.Status.APPROVED,
-        ).exists()
+    if not is_contributor(user):
+        return False
+    latest = (
+        user.role_applications.filter(
+            target_role=RoleApplication.TargetRole.CONTRIBUTOR
+        )
+        .values_list("status", flat=True)
+        .first()  # Meta ordering -created_at → newest application
     )
+    return latest == RoleApplication.Status.APPROVED
 
 
 def _today():
