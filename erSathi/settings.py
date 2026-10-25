@@ -280,7 +280,42 @@ DJOSER = {
     "SERIALIZERS": {
         "current_user": "core.serializers.CurrentUserSerializer",
     },
+    # Emailed link lands on the frontend's /reset-password page —
+    # djoser str.format()s the {uid}/{token} placeholders.
+    "PASSWORD_RESET_CONFIRM_URL": (
+        f"{FRONTEND_URL}/reset-password?uid={{uid}}&token={{token}}"
+    ),
 }
+
+# ============================================================================
+# EMAIL — password-reset links
+# ============================================================================
+# Dev prints mail to the docker log (no SMTP needed); production takes
+# real SMTP settings from the environment.
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    (
+        "django.core.mail.backends.console.EmailBackend"
+        if DEBUG
+        else "django.core.mail.backends.smtp.EmailBackend"
+    ),
+)
+DEFAULT_FROM_EMAIL = os.environ.get(
+    "DEFAULT_FROM_EMAIL", "Er Sathi <no-reply@ersathi.com>"
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in (
+    "true",
+    "1",
+    "yes",
+)
+
+# Password-reset link lifetime — Django defaults to 3 days; one hour
+# keeps the emailed-token window tight.
+PASSWORD_RESET_TIMEOUT = 60 * 60
 
 # ============================================================================
 # SPECTACULAR (DRF API DOCUMENTATION)
