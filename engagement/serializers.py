@@ -59,10 +59,10 @@ class LikedItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["user", "created_at"]
 
-    def get_target_model(self, obj):
+    def get_target_model(self, obj) -> str | None:
         return _target_name(obj)
 
-    def get_target_label(self, obj):
+    def get_target_label(self, obj) -> str | None:
         return _target_label(obj)
 
     def validate(self, attrs):
@@ -104,10 +104,10 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
             "resolved_by",
         ]
 
-    def get_target_model(self, obj):
+    def get_target_model(self, obj) -> str | None:
         return _target_name(obj)
 
-    def get_target_label(self, obj):
+    def get_target_label(self, obj) -> str | None:
         return _target_label(obj)
 
     def validate(self, attrs):
@@ -139,13 +139,13 @@ class BookmarkedItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ["user", "created_at"]
 
-    def get_target_model(self, obj):
+    def get_target_model(self, obj) -> str | None:
         return _target_name(obj)
 
-    def get_target_label(self, obj):
+    def get_target_label(self, obj) -> str | None:
         return _target_label(obj)
 
-    def get_target_context(self, obj):
+    def get_target_context(self, obj) -> str | None:
         """Where the target belongs — e.g. 'Physics · Chapter 3'.
         None when there's nothing useful to show."""
         q = obj.question
@@ -197,7 +197,7 @@ class CommentSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
-    def get_target_model(self, obj):
+    def get_target_model(self, obj) -> str | None:
         return _target_name(obj)
 
     def validate(self, data):

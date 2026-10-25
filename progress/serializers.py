@@ -58,7 +58,7 @@ class QuestionAttemptSerializer(serializers.ModelSerializer):
         # is_correct is computed server-side — never trust the client.
         read_only_fields = ["user", "is_correct", "source", "answered_at"]
 
-    def get_correct_option(self, obj):
+    def get_correct_option(self, obj) -> int | None:
         # obj.question.options is prefetched — iterate the cached set
         # rather than .filter(), which would re-query per row.
         option = next((o for o in obj.question.options.all() if o.is_correct), None)
@@ -173,8 +173,8 @@ class PracticeSessionSerializer(serializers.ModelSerializer):
             "completed_at",
         ]
 
-    def get_answered_count(self, obj):
+    def get_answered_count(self, obj) -> int:
         return obj.attempts.count()
 
-    def get_correct_count(self, obj):
+    def get_correct_count(self, obj) -> int:
         return obj.attempts.filter(is_correct=True).count()

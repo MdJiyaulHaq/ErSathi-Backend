@@ -366,6 +366,9 @@ SPECTACULAR_SETTINGS = {
         "RoleApplicationStatusEnum": "core.models.RoleApplication.Status",
         "AttemptStatusEnum": "assessments.models.ExamAttempt.Status",
         "FlaggedItemStatusEnum": "engagement.models.FlaggedItem.Status",
+        # Exam.feedback_mode and ExamAttempt.mode share this choice
+        # class — one name covers both (same enum, two field names).
+        "FeedbackModeEnum": "assessments.models.Exam.FeedbackMode",
     },
 }
 

@@ -1,4 +1,5 @@
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.pagination import PageNumberPagination
@@ -75,6 +76,22 @@ class ChapterViewSet(viewsets.ModelViewSet):
         return context
 
 
+# The nested route carries /subjects/<subject_pk>/chapters/<chapter_pk>/ —
+# subject_pk isn't a Topic field, so spectacular can't derive its type.
+# Declare it once for every action rather than six inline lists.
+_TOPIC_PATH_PARAMS = [
+    OpenApiParameter("subject_pk", int, OpenApiParameter.PATH),
+]
+
+
+@extend_schema_view(
+    list=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+    retrieve=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+    create=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+    update=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+    partial_update=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+    destroy=extend_schema(parameters=_TOPIC_PATH_PARAMS),
+)
 class TopicViewSet(viewsets.ModelViewSet):
     queryset = Topic.objects.select_related("chapter", "chapter__subject")
     serializer_class = TopicSerializer

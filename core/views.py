@@ -209,6 +209,10 @@ class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
+        # Schema generation has no real user — AnonymousUser can't
+        # filter a UUID FK. Same guard the other viewsets use.
+        if getattr(self, "swagger_fake_view", False):
+            return RoleApplication.objects.none()
         return RoleApplication.objects.filter(user=self.request.user).select_related(
             "decided_by"
         )

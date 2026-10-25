@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Exam, ExamAttempt, ExamSection, SectionItem, SectionPool
@@ -103,6 +104,7 @@ class PaperQuestionSerializer(serializers.Serializer):
     correct_option = serializers.SerializerMethodField()
     explanation = serializers.SerializerMethodField()
 
+    @extend_schema_field(PaperOptionSerializer(many=True))
     def get_options(self, item):
         by_id = {
             option["id"]: option
@@ -114,7 +116,7 @@ class PaperQuestionSerializer(serializers.Serializer):
             if option_id in by_id
         ]
 
-    def get_correct_option(self, item):
+    def get_correct_option(self, item) -> int | None:
         """Correct option id — null while grading is hidden (timed mode
         pre-submit); revealed once is_correct is set (tutor per-answer)
         or once the attempt is completed (full review incl. skips)."""
@@ -131,7 +133,7 @@ class PaperQuestionSerializer(serializers.Serializer):
             .first()
         )
 
-    def get_explanation(self, item):
+    def get_explanation(self, item) -> str | None:
         """Why the answer is right — hidden under the same rule as
         correct_option (timed pre-submit) so it can't leak grading."""
         from .models import ExamAttempt
@@ -166,6 +168,7 @@ class ExamAttemptSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
+    @extend_schema_field(PaperQuestionSerializer(many=True))
     def get_paper(self, attempt):
         items = attempt.paper.select_related("question").prefetch_related(
             "question__options"

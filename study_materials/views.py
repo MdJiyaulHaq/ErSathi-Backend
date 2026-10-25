@@ -20,6 +20,9 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
     filterset_class = StudyMaterialFilter
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "updated_at"]
+    # Default ordering — pagination over an unordered queryset is
+    # non-deterministic (and DRF warns about it).
+    ordering = ["-created_at"]
     pagination_class = PageNumberPagination
 
     def get_serializer_context(self):

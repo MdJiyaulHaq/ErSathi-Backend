@@ -44,19 +44,19 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             "is_active": {"required": False},
         }
 
-    def get_file_name(self, obj):
+    def get_file_name(self, obj) -> str | None:
         return os.path.basename(obj.file.name) if obj.file else None
 
-    def get_extension(self, obj):
+    def get_extension(self, obj) -> str | None:
         if not obj.file:
             return None
         ext = os.path.splitext(obj.file.name)[1].lstrip(".")
         return ext.lower() or None
 
-    def get_chapter_title(self, obj):
+    def get_chapter_title(self, obj) -> str | None:
         return obj.chapter.title if obj.chapter_id else None
 
-    def get_subject_title(self, obj):
+    def get_subject_title(self, obj) -> str | None:
         # Resolved label — chapter materials show their parent subject.
         if obj.subject_id:
             return obj.subject.name
@@ -64,7 +64,7 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             return obj.chapter.subject.name
         return None
 
-    def get_program_title(self, obj):
+    def get_program_title(self, obj) -> str | None:
         return obj.program.name if obj.program_id else None
 
     def validate(self, attrs):

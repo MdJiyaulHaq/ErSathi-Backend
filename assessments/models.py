@@ -374,11 +374,11 @@ class ExamAttempt(UuidPrimaryKeyModel):
         return f"{self.user} — {self.exam} (#{self.attempt_no})"
 
     @property
-    def total_marks(self):
+    def total_marks(self) -> Decimal:
         return sum(item.marks for item in self.paper.all())
 
     @property
-    def score_percentage(self):
+    def score_percentage(self) -> float | None:
         total = self.total_marks
         if self.raw_score is None or not total:
             return None

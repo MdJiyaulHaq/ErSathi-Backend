@@ -84,10 +84,10 @@ class LeaderboardSerializer(serializers.ModelSerializer):
             "last_updated",
         ]
 
-    def get_user_name(self, obj):
+    def get_user_name(self, obj) -> str:
         return obj.user.get_full_name() or obj.user.username
 
-    def get_avatar_url(self, obj):
+    def get_avatar_url(self, obj) -> str | None:
         avatar = getattr(getattr(obj.user, "student_profile", None), "avatar", None)
         if not avatar or not avatar.name:
             return None
