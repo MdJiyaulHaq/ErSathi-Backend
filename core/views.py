@@ -225,6 +225,11 @@ class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):
                 "is_contributor": is_contributor(user),
                 "is_verified_contributor": is_verified_contributor(user),
                 "is_content_manager": user_in_groups(user, CONTENT_MANAGER_GROUP),
+                # Review rights follow is_privileged (superuser, Admins,
+                # Content Managers) — a superuser isn't in the CM group
+                # but can still decide. The queue keys off this, not the
+                # narrower CM-group flag.
+                "can_review": is_privileged(user),
                 "contributions_today": contributions_today(user),
                 "contribution_cap": contribution_cap(user),
                 "reviews_today": reviews_today(user),

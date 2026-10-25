@@ -41,6 +41,14 @@ class NestedAnswerOptionSerializer(serializers.ModelSerializer):
 
 class QuestionSerializer(serializers.ModelSerializer):
     options = AnswerOptionSerializer(many=True, read_only=True)
+    # Review-queue context — a CM can't decide blind.
+    chapter_number = serializers.IntegerField(
+        source="chapter.chapter_number", read_only=True
+    )
+    chapter_title = serializers.CharField(source="chapter.title", read_only=True)
+    created_by_username = serializers.CharField(
+        source="created_by.username", read_only=True
+    )
 
     class Meta:
         model = Question
@@ -49,6 +57,8 @@ class QuestionSerializer(serializers.ModelSerializer):
             "question_type",
             "stem",
             "chapter",
+            "chapter_number",
+            "chapter_title",
             "topic",
             "text",
             "explanation",
@@ -57,6 +67,7 @@ class QuestionSerializer(serializers.ModelSerializer):
             "status",
             "supersedes",
             "created_by",
+            "created_by_username",
             "options",
             "created_at",
             "updated_at",
