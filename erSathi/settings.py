@@ -367,6 +367,9 @@ CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:3000",
     FRONTEND_URL,
 ]
+# Social sign-in fetches carry the session cookie (the OAuth state
+# nonce) — the browser drops it unless the API opts in.
+CORS_ALLOW_CREDENTIALS = True
 
 # ============================================================================
 # PRODUCTION SECURITY

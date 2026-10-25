@@ -564,3 +564,15 @@ class TestSocialAuthConfig:
                 "/api/v1/auth/o/google-oauth2/?redirect_uri=http://x/auth/callback"
             )
             assert res.status_code == 404
+
+    def test_cors_allows_credentials(self, api):
+        """The OAuth state nonce travels in the session cookie — the
+        browser drops it on credentialed fetches unless the API emits
+        Access-Control-Allow-Credentials."""
+        res = api.post(
+            "/api/v1/auth/jwt/refresh/",
+            {},
+            format="json",
+            HTTP_ORIGIN="http://localhost:3000",
+        )
+        assert res["Access-Control-Allow-Credentials"] == "true"
