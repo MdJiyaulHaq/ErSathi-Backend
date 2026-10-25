@@ -101,6 +101,7 @@ class PaperQuestionSerializer(serializers.Serializer):
         max_digits=6, decimal_places=2, allow_null=True
     )
     correct_option = serializers.SerializerMethodField()
+    explanation = serializers.SerializerMethodField()
 
     def get_options(self, item):
         by_id = {
@@ -129,6 +130,18 @@ class PaperQuestionSerializer(serializers.Serializer):
             .values_list("id", flat=True)
             .first()
         )
+
+    def get_explanation(self, item):
+        """Why the answer is right — hidden under the same rule as
+        correct_option (timed pre-submit) so it can't leak grading."""
+        from .models import ExamAttempt
+
+        if (
+            item.is_correct is None
+            and item.attempt.status != ExamAttempt.Status.COMPLETED
+        ):
+            return None
+        return item.question.explanation or None
 
 
 class ExamAttemptSerializer(serializers.ModelSerializer):

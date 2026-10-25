@@ -153,6 +153,7 @@ class ExamAttemptViewSet(viewsets.ReadOnlyModelViewSet):
                 .values_list("id", flat=True)
                 .first()
             )
+            data["explanation"] = item.question.explanation or None
         return Response(data)
 
     @action(detail=True, methods=["post"])
