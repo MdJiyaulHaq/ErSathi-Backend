@@ -15,6 +15,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from core.mixins import UuidPrimaryKeyModel
@@ -118,15 +119,13 @@ class Exam(UuidPrimaryKeyModel):
 
     def published_questions_count(self):
         """Published questions reachable from this exam's pools."""
-        from django.db.models import Q
-
         total = Question.objects.none()
         for pool in SectionPool.objects.filter(section__exam=self):
-            scope = Q()
-            if pool.chapters.exists():
-                scope |= Q(chapter__in=pool.chapters.all())
-            if pool.topics.exists():
-                scope |= Q(topic__in=pool.topics.all())
+            try:
+                scope = pool.scope_q()
+            except ValidationError:
+                # Unscoped pool — invalid config; contributes nothing.
+                continue
             total |= Question.objects.filter(scope, status=Question.Status.PUBLISHED)
         return total.distinct().count()
 
@@ -301,20 +300,26 @@ class SectionPool(models.Model):
 
     def clean(self):
         super().clean()
-        if not self.chapters.exists() and not self.topics.exists():
-            raise ValidationError("A pool must scope to at least one chapter or topic.")
+        self.scope_q()
 
-    def draw_questions(self):
-        """Published questions matching this pool's scope, ready to draw."""
-        from django.db.models import Q
+    def scope_q(self):
+        """The OR-of-chapters/topics filter for this pool's draw scope.
 
-        qs = Question.objects.filter(status=Question.Status.PUBLISHED)
+        Single source of truth for clean() and draw_questions() — an
+        unscoped pool must never fall back to the whole question bank.
+        """
         scope = Q()
         if self.chapters.exists():
             scope |= Q(chapter__in=self.chapters.all())
         if self.topics.exists():
             scope |= Q(topic__in=self.topics.all())
-        qs = qs.filter(scope)
+        if not scope:
+            raise ValidationError("A pool must scope to at least one chapter or topic.")
+        return scope
+
+    def draw_questions(self):
+        """Published questions matching this pool's scope, ready to draw."""
+        qs = Question.objects.filter(self.scope_q(), status=Question.Status.PUBLISHED)
         if self.difficulty:
             qs = qs.filter(difficulty=self.difficulty)
         if self.question_type:

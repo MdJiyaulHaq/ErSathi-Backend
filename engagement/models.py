@@ -194,6 +194,15 @@ class UserNote(UuidPrimaryKeyModel):
             models.Index(fields=["user", "question"]),
             models.Index(fields=["user", "topic"]),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(question__isnull=False, topic__isnull=True)
+                    | models.Q(question__isnull=True, topic__isnull=False)
+                ),
+                name="usernote_exactly_one_target",
+            ),
+        ]
 
     def clean(self):
         super().clean()

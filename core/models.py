@@ -2,7 +2,8 @@ from django.conf import settings
 from django.contrib.auth.models import AbstractUser, Group
 from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -240,6 +241,16 @@ class RoleApplication(UuidPrimaryKeyModel):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            # Exactly one pending application per (user, target role) at
+            # the DB level — check_eligible's check-then-create race
+            # can no longer slip a duplicate through.
+            models.UniqueConstraint(
+                fields=["user", "target_role"],
+                condition=Q(status="pending"),
+                name="uniq_pending_role_application",
+            ),
+        ]
         indexes = [
             # Pending queue + one-pending-per-(user,target) lookups.
             models.Index(
@@ -336,17 +347,29 @@ class RoleApplication(UuidPrimaryKeyModel):
         save_model both call this so the rules live in exactly one place.
         """
         cls.check_eligible(user, target_role)
-        app = cls.objects.create(
-            user=user,
-            target_role=target_role,
-            motivation=motivation or "",
-        )
+        try:
+            with transaction.atomic():
+                app = cls.objects.create(
+                    user=user,
+                    target_role=target_role,
+                    motivation=motivation or "",
+                )
 
-        # Instant limited grant for contributor applications — staff
-        # approval later verifies them (see decide()). CM apps grant
-        # nothing until approved.
-        if target_role == cls.TargetRole.CONTRIBUTOR:
-            app._grant_contributor()
+                # Instant limited grant for contributor applications —
+                # staff approval later verifies them (see decide()). CM
+                # apps grant nothing until approved.
+                if target_role == cls.TargetRole.CONTRIBUTOR:
+                    app._grant_contributor()
+        except IntegrityError:
+            # The pending-unique constraint caught a race that
+            # check_eligible missed — surface the same friendly error.
+            raise ValidationError(
+                {
+                    "target_role": (
+                        "You already have a pending application for " "this role."
+                    )
+                }
+            )
         return app
 
     # ------------------------------------------------------------------

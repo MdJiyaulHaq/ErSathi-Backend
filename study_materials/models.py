@@ -90,6 +90,37 @@ class StudyMaterial(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     is_active = models.BooleanField(default=True)
 
+    class Meta:
+        verbose_name = "study material"
+        verbose_name_plural = "study materials"
+        constraints = [
+            # clean() mirrors these rules for form errors — the CHECKs
+            # are what actually keep bad rows out of the database.
+            models.CheckConstraint(
+                condition=(
+                    models.Q(
+                        material_type="SYLLABUS",
+                        program__isnull=False,
+                        chapter__isnull=True,
+                        subject__isnull=True,
+                    )
+                    | (
+                        ~models.Q(material_type="SYLLABUS")
+                        & models.Q(program__isnull=True)
+                        & (
+                            models.Q(chapter__isnull=False, subject__isnull=True)
+                            | models.Q(chapter__isnull=True, subject__isnull=False)
+                        )
+                    )
+                ),
+                name="studymaterial_exactly_one_scope",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(file="", external_url=""),
+                name="studymaterial_has_source",
+            ),
+        ]
+
     def clean(self):
         errors = {}
         scope_count = sum(

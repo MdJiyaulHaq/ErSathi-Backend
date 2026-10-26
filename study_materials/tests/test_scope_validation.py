@@ -2,6 +2,7 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 
 from study_materials.models import StudyMaterial
 
@@ -45,3 +46,52 @@ class TestScopeValidation:
         m = StudyMaterial(title="x", chapter=chapter)
         with pytest.raises(ValidationError):
             m.full_clean()
+
+
+class TestScopeConstraints:
+    """The DB-level mirror of the clean() rules — raw ORM writes
+    bypass full_clean() but not the CHECK constraints."""
+
+    def _assert_rejected(self, **overrides):
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                StudyMaterial.objects.create(title="x", **overrides)
+
+    def test_db_rejects_no_scope(self):
+        self._assert_rejected(external_url="https://example.com/x.pdf")
+
+    def test_db_rejects_two_scopes(self, chapter, subject):
+        self._assert_rejected(
+            chapter=chapter,
+            subject=subject,
+            external_url="https://example.com/x.pdf",
+        )
+
+    def test_db_rejects_syllabus_without_program(self, chapter):
+        self._assert_rejected(
+            material_type=StudyMaterial.MaterialType.SYLLABUS,
+            chapter=chapter,
+            external_url="https://example.com/s.pdf",
+        )
+
+    def test_db_rejects_non_syllabus_program(self, program):
+        self._assert_rejected(
+            program=program,
+            external_url="https://example.com/x.pdf",
+        )
+
+    def test_db_rejects_missing_file_and_url(self, chapter):
+        self._assert_rejected(chapter=chapter)
+
+    def test_db_accepts_valid_rows(self, program, chapter):
+        StudyMaterial.objects.create(
+            title="Syllabus",
+            material_type=StudyMaterial.MaterialType.SYLLABUS,
+            program=program,
+            external_url="https://example.com/s.pdf",
+        )
+        StudyMaterial.objects.create(
+            title="Note",
+            chapter=chapter,
+            external_url="https://example.com/n.pdf",
+        )

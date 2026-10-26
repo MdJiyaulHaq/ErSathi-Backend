@@ -46,6 +46,10 @@ class ChapterProgress(models.Model):
         unique_together = ["user", "chapter"]
         verbose_name = _("chapter progress")
         verbose_name_plural = _("chapter progress")
+        indexes = [
+            # History list: user + ORDER BY -last_accessed.
+            models.Index(fields=["user", "-last_accessed"]),
+        ]
 
     @property
     def is_completed(self):
@@ -112,7 +116,11 @@ class PracticeSession(UuidPrimaryKeyModel):
         ordering = ["-started_at"]
         verbose_name = _("practice session")
         verbose_name_plural = _("practice sessions")
-        indexes = [models.Index(fields=["user", "status"])]
+        indexes = [
+            models.Index(fields=["user", "status"]),
+            # History list: user + ORDER BY -started_at.
+            models.Index(fields=["user", "-started_at"]),
+        ]
 
     def __str__(self):
         return f"{self.user.get_full_name()} — practice #{self.pk} ({self.status})"
@@ -177,7 +185,12 @@ class QuestionAttempt(models.Model):
         ordering = ["-answered_at"]
         verbose_name = _("question attempt")
         verbose_name_plural = _("question attempts")
-        indexes = [models.Index(fields=["user", "question"])]
+        indexes = [
+            models.Index(fields=["user", "question"]),
+            # History list: user + ORDER BY -answered_at (also serves
+            # the daily study-goal range scan).
+            models.Index(fields=["user", "-answered_at"]),
+        ]
 
     def __str__(self):
         correctness = "correct" if self.is_correct else "wrong"
@@ -239,7 +252,7 @@ class ReviewCard(models.Model):
     question = models.ForeignKey(
         Question, on_delete=models.CASCADE, related_name="review_cards"
     )
-    due_at = models.DateTimeField(default=timezone.now, db_index=True)
+    due_at = models.DateTimeField(default=timezone.now)
     interval_days = models.PositiveIntegerField(default=0)
     ease_factor = models.FloatField(default=2.5)
     reps = models.PositiveIntegerField(default=0)
@@ -252,6 +265,11 @@ class ReviewCard(models.Model):
         verbose_name = _("review card")
         verbose_name_plural = _("review cards")
         ordering = ["due_at"]
+        indexes = [
+            # Due queue: user + due_at range, oldest first — replaces
+            # the single-column due_at index, which served nobody.
+            models.Index(fields=["user", "due_at"]),
+        ]
 
     def __str__(self):
         return f"Card for {self.user}: {self.question} (due {self.due_at:%Y-%m-%d})"

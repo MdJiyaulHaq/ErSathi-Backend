@@ -2,6 +2,7 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 
 from engagement.models import UserNote
 
@@ -31,3 +32,16 @@ class TestUserNote:
         assert response.status_code == 200
         bodies = {row["body"] for row in response.data["results"]}
         assert bodies == {"mine"}
+
+    def test_db_rejects_note_with_no_target(self, user):
+        """The CHECK constraint — raw ORM writes skip clean()."""
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                UserNote.objects.create(user=user, body="no target")
+
+    def test_db_rejects_note_with_both_targets(self, user, question, topic):
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                UserNote.objects.create(
+                    user=user, question=question, topic=topic, body="both"
+                )

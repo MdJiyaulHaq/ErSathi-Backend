@@ -2,6 +2,7 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 
 from core.contribution_limits import contribution_cap, is_verified_contributor
 from core.models import Notification, RoleApplication
@@ -126,3 +127,23 @@ class TestRoleApplication:
         pending_app.decide(staff_user, approve=True)
         with pytest.raises(ValidationError):
             pending_app.decide(staff_user, approve=True)
+
+    def test_db_blocks_duplicate_pending_rows(self, pending_app, user):
+        """The partial unique constraint — a second pending row can't
+        exist even via raw ORM writes that skip check_eligible()."""
+        with pytest.raises(IntegrityError):
+            with transaction.atomic():
+                RoleApplication.objects.create(
+                    user=user,
+                    target_role=RoleApplication.TargetRole.CONTRIBUTOR,
+                )
+
+    def test_new_pending_allowed_after_decision(self, pending_app, user, staff_user):
+        """The constraint is partial — decided rows don't block a new
+        pending application for the same user and role."""
+        pending_app.decide(staff_user, approve=False, note="Not yet.")
+        app = RoleApplication.objects.create(
+            user=user,
+            target_role=RoleApplication.TargetRole.CONTRIBUTOR,
+        )
+        assert app.status == RoleApplication.Status.PENDING
