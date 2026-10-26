@@ -255,7 +255,7 @@ class QuestionAdmin(ModelAdmin):
                 try:
                     enforce_contribution_cap(request_user)
                 except ValidationError as exc:
-                    self.add_error(None, exc)
+                    self.add_error(None, exc.messages)
                 return cleaned
 
         return _RequestBoundForm
