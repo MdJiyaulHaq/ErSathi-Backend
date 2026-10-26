@@ -4,7 +4,6 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-
 # content_type.model -> target FK field for each arc table.
 # Rows targeting a type with no column (e.g. old chapter bookmarks)
 # can't be represented — deleted rather than silently orphaned.
@@ -38,9 +37,7 @@ def backfill_target_fks(apps, schema_editor):
             setattr(
                 row,
                 field,
-                int(row.object_id)
-                if field != "comment_id"
-                else str(row.object_id),
+                int(row.object_id) if field != "comment_id" else str(row.object_id),
             )
             row.save(update_fields=[field])
     if dropped:

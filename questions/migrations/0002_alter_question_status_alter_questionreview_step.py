@@ -6,9 +6,9 @@ from django.db import migrations, models
 def collapse_review_statuses(apps, schema_editor):
     """Two-gate -> single gate: both in-review statuses merge."""
     Question = apps.get_model("questions", "Question")
-    Question.objects.filter(
-        status__in=["in_review_1", "in_review_2"]
-    ).update(status="in_review")
+    Question.objects.filter(status__in=["in_review_1", "in_review_2"]).update(
+        status="in_review"
+    )
 
 
 class Migration(migrations.Migration):

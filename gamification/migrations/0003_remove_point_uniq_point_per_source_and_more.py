@@ -4,7 +4,6 @@ import django.db.models.deletion
 from django.conf import settings
 from django.db import migrations, models
 
-
 # content_type.model -> the concrete source FK. Any other source
 # model can't be represented — the row keeps both null (still a
 # valid source-less ledger entry).
