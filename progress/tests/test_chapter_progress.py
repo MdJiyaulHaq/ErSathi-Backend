@@ -33,3 +33,36 @@ class TestChapterProgressRouting:
     def test_chapter_progress_route_uses_correct_viewset(self):
         match = resolve("/api/v1/progress/chapter-progress/")
         assert match.func.cls is ChapterProgressViewSet
+
+
+class TestUserFilterScoping:
+    """The dashboard self-scopes via ?user=<id>. The filter must work
+    for privileged users (whose queryset is deliberately global) —
+    and a regular user must never read another user's rows, whether
+    they pass the param or not."""
+
+    def test_privileged_user_can_self_scope(self, api, staff_user, user, chapter):
+        ChapterProgress.objects.create(
+            user=staff_user, chapter=chapter, completion_percentage=80
+        )
+        ChapterProgress.objects.create(
+            user=user, chapter=chapter, completion_percentage=50
+        )
+        api.force_authenticate(staff_user)
+        data = api.get(f"/api/v1/progress/chapter-progress/?user={staff_user.pk}").data[
+            "results"
+        ]
+        assert {str(r["user"]) for r in data} == {str(staff_user.pk)}
+
+    def test_regular_user_cannot_escape_own_rows(self, api, user, staff_user, chapter):
+        ChapterProgress.objects.create(
+            user=staff_user, chapter=chapter, completion_percentage=80
+        )
+        ChapterProgress.objects.create(
+            user=user, chapter=chapter, completion_percentage=50
+        )
+        api.force_authenticate(user)
+        data = api.get(f"/api/v1/progress/chapter-progress/?user={staff_user.pk}").data[
+            "results"
+        ]
+        assert data == []

@@ -35,7 +35,7 @@ class QuestionAttemptViewSet(viewsets.ModelViewSet):
     serializer_class = QuestionAttemptSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerReadOnlyOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["question", "is_correct", "source", "answered_at"]
+    filterset_fields = ["user", "question", "is_correct", "source", "answered_at"]
     search_fields = ["user__username", "question__text"]
     ordering_fields = ["answered_at", "time_taken"]
     ordering = ["-answered_at"]
@@ -118,7 +118,7 @@ class ChapterProgressViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ChapterProgressSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
-    filterset_fields = ["chapter", "completion_percentage", "completion_date"]
+    filterset_fields = ["user", "chapter", "completion_percentage", "completion_date"]
     search_fields = ["chapter__title", "user__username"]
     ordering_fields = ["start_date", "completion_date", "last_accessed"]
     ordering = ["-last_accessed"]
@@ -139,7 +139,7 @@ class SkillMasteryViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = SkillMasterySerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["topic", "level"]
+    filterset_fields = ["user", "topic", "level"]
     ordering_fields = ["mastery_points", "last_reviewed_at"]
     ordering = ["-mastery_points"]
 
@@ -159,7 +159,7 @@ class ReviewCardViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = ReviewCardSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["question"]
+    filterset_fields = ["user", "question"]
     ordering_fields = ["due_at", "reps"]
     ordering = ["due_at"]
 
@@ -185,7 +185,7 @@ class StudyGoalViewSet(viewsets.ModelViewSet):
     serializer_class = StudyGoalSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["is_active", "daily_question_target"]
+    filterset_fields = ["user", "is_active", "daily_question_target"]
     ordering_fields = ["updated_at"]
 
     def get_queryset(self):

@@ -95,7 +95,7 @@ class StreakViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = StreakSerializer
     permission_classes = [permissions.IsAuthenticated]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["current_count", "longest_count"]
+    filterset_fields = ["user", "current_count", "longest_count"]
     ordering_fields = ["current_count", "longest_count"]
 
     def get_queryset(self):
