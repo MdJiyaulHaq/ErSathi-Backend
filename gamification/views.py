@@ -12,6 +12,7 @@ from .serializers import (
     StreakSerializer,
     UserBadgeSerializer,
 )
+from .services import current_period_keys
 
 
 class BadgeViewSet(viewsets.ModelViewSet):
@@ -85,6 +86,21 @@ class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ["user__username"]
     ordering_fields = ["total_points", "last_updated"]
     ordering = ["-total_points"]
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        params = self.request.query_params
+        period = params.get("period")
+        # Period-only clients mean "the current bucket". Without a
+        # period_key, every historical week/month bucket leaks in as
+        # duplicate rows per user once time rolls over. Scoping to
+        # the current key also lets the (period, period_key,
+        # -total_points) index serve the board as a pure index scan.
+        if period and "period_key" not in params:
+            for p, key in current_period_keys():
+                if p == period:
+                    return qs.filter(period_key=key)
+        return qs
 
 
 class StreakViewSet(viewsets.ReadOnlyModelViewSet):
