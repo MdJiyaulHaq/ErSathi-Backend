@@ -71,6 +71,7 @@ def award_points(
 CONTRIBUTION_BADGE_NAME = "Contributor"
 SUBMIT_POINTS = 5
 PUBLISH_POINTS = 20
+REVIEW_POINTS = 20
 
 
 def award_contribution_submit(question):
@@ -107,6 +108,18 @@ def award_contribution_publish(review):
         type=Point.PointType.CONTRIBUTION,
         source_obj=review,
     )
+    # The reviewer's verified work counts too — same points as the
+    # author. Sourced to the same review row; the per-(user, type,
+    # question_review) unique keeps author/reviewer awards distinct.
+    # (Self-review is impossible — record_review guards it.)
+    if review.reviewer_id:
+        award_points(
+            user=review.reviewer,
+            value=REVIEW_POINTS,
+            reason="Question approved in review",
+            type=Point.PointType.CONTRIBUTION,
+            source_obj=review,
+        )
     # The Contributor badge marks their first verified contribution;
     # unique_together makes repeat awards no-ops. The badge-earned
     # notification fires from core.signals on UserBadge insert.
@@ -118,6 +131,25 @@ def award_contribution_publish(review):
     )
     UserBadge.objects.get_or_create(user=author, badge=badge)
     return point
+
+
+def award_review_work(review):
+    """Points for completing a review — approval or rejection alike.
+
+    A rejection costs MORE work than an approval (verify the answer,
+    then write the required remark), so both decisions pay the same.
+    Sourced to the review row — one-time per review. (Self-review is
+    impossible — record_review guards it.)
+    """
+    if not review.reviewer_id:
+        return None
+    return award_points(
+        user=review.reviewer,
+        value=REVIEW_POINTS,
+        reason=f"Question {review.decision} in review",
+        type=Point.PointType.CONTRIBUTION,
+        source_obj=review,
+    )
 
 
 STREAK_MILESTONES = (7, 30, 100, 365)

@@ -17,6 +17,7 @@ from .models import Leaderboard, Point
 from .services import (
     award_contribution_publish,
     award_contribution_submit,
+    award_review_work,
     current_period_keys,
     touch_streak,
 )
@@ -52,10 +53,13 @@ def reward_question_submit(sender, instance, **kwargs):
 
 
 @receiver(post_save, sender=QuestionReview)
-def reward_question_publish(sender, instance, created, **kwargs):
-    """An approved review row means record_review just published the
-    question — reward the author."""
-    if created and instance.decision == QuestionReview.Decision.APPROVED:
+def reward_question_review(sender, instance, created, **kwargs):
+    """Every completed review pays the reviewer. An APPROVED decision
+    also publishes the question — that pays the author + badge."""
+    if not created:
+        return
+    award_review_work(instance)
+    if instance.decision == QuestionReview.Decision.APPROVED:
         award_contribution_publish(instance)
 
 
