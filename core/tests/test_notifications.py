@@ -82,6 +82,21 @@ class TestNotifications:
         assert response.data["marked_read"] == 1
         assert Notification.objects.filter(user=user, is_read=False).count() == 0
 
+    def test_privileged_inbox_stays_self_scoped(self, api, user, staff_user):
+        """is_privileged unscopes browse endpoints, but the inbox is
+        personal — a CM must never see (or mass-read) other users'
+        notifications."""
+        notify(staff_user, message="mine")
+        notify(user, message="not mine")
+
+        api.force_authenticate(staff_user)
+        assert api.get("/api/v1/notifications/unread_count/").data["unread"] == 1
+
+        response = api.post("/api/v1/notifications/mark_all_read/")
+        assert response.data["marked_read"] == 1
+        # The other user's unread survives — the sweep was self-scoped.
+        assert Notification.objects.filter(user=user, is_read=False).count() == 1
+
     def test_users_cannot_create_notifications(self, api, user):
         api.force_authenticate(user)
         response = api.post("/api/v1/notifications/", {"message": "hack"})

@@ -163,10 +163,10 @@ class NotificationViewSet(ReadOnlyModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return Notification.objects.none()
-        qs = Notification.objects.all()
-        if is_privileged(self.request.user):
-            return qs
-        return qs.filter(user=self.request.user)
+        # Always self-scoped — this is a personal inbox, not an admin
+        # feed. Unscoping for privileged users would leak others'
+        # messages AND let mark_all_read wipe everyone's unread.
+        return Notification.objects.filter(user=self.request.user)
 
     @action(detail=True, methods=["post"])
     def mark_read(self, request, pk=None):
