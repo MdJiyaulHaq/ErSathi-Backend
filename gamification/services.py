@@ -2,14 +2,27 @@
 and touching streaks. Triggers live in gamification.signals so progress
 and assessments stay decoupled from gamification."""
 
+from assessments.models import ExamAttempt
+from core.models import RoleApplication
+from engagement.models import FlaggedItem
+from progress.models import PracticeSession
 from questions.models import Question, QuestionReview
+from study_materials.models import StudyMaterial
 
 from .models import Badge, Leaderboard, Point, Streak, UserBadge
 
 # Model -> Point FK for provenance. Adding a new award source means
 # adding a nullable FK on Point and one entry here — explicit and
 # referentially safe, unlike the old content-type indirection.
-_SOURCE_FKS = {Question: "question", QuestionReview: "question_review"}
+_SOURCE_FKS = {
+    Question: "question",
+    QuestionReview: "question_review",
+    FlaggedItem: "flagged_item",
+    StudyMaterial: "study_material",
+    ExamAttempt: "exam_attempt",
+    PracticeSession: "practice_session",
+    RoleApplication: "role_application",
+}
 
 
 def current_period_keys(when=None):
@@ -72,6 +85,11 @@ CONTRIBUTION_BADGE_NAME = "Contributor"
 SUBMIT_POINTS = 5
 PUBLISH_POINTS = 20
 REVIEW_POINTS = 20
+REVIEWER_BADGE_NAME = "Reviewer"
+REVIEWER_BADGE_THRESHOLD = 10
+FLAG_POINTS = 10
+MATERIAL_POINTS = 20
+ROLE_APPROVAL_POINTS = 20
 
 
 def award_contribution_submit(question):
@@ -143,12 +161,106 @@ def award_review_work(review):
     """
     if not review.reviewer_id:
         return None
-    return award_points(
+    point = award_points(
         user=review.reviewer,
         value=REVIEW_POINTS,
         reason=f"Question {review.decision} in review",
         type=Point.PointType.CONTRIBUTION,
         source_obj=review,
+    )
+    # Reviewer milestone badge — counts ALL their completed reviews;
+    # unique_together on UserBadge makes repeat crossings no-ops.
+    reviewed = QuestionReview.objects.filter(reviewer=review.reviewer).count()
+    if reviewed >= REVIEWER_BADGE_THRESHOLD:
+        badge, _ = Badge.objects.get_or_create(
+            name=REVIEWER_BADGE_NAME,
+            defaults={
+                "description": (
+                    f"Reviewed {REVIEWER_BADGE_THRESHOLD} " "question submissions"
+                ),
+            },
+        )
+        UserBadge.objects.get_or_create(user=review.reviewer, badge=badge)
+    return point
+
+
+def award_flag_confirmed(flag):
+    """Points when a flag is resolved — the report proved correct.
+
+    Dismissed flags earn nothing; a RESOLVED flag means the content
+    bug was real. Sourced to the FlaggedItem — one-time per flag.
+    """
+    if not flag.user_id:
+        return None
+    return award_points(
+        user=flag.user,
+        value=FLAG_POINTS,
+        reason="Report confirmed — flag was correct",
+        type=Point.PointType.CONTRIBUTION,
+        source_obj=flag,
+    )
+
+
+def award_material_publish(material):
+    """Points for publishing a study material (CM-created)."""
+    if not material.created_by_id:
+        return None
+    return award_points(
+        user=material.created_by,
+        value=MATERIAL_POINTS,
+        reason="Study material published",
+        type=Point.PointType.CONTRIBUTION,
+        source_obj=material,
+    )
+
+
+def award_role_approved(application):
+    """One-time bonus when a contributor/CM application is approved."""
+    if not application.user_id:
+        return None
+    return award_points(
+        user=application.user,
+        value=ROLE_APPROVAL_POINTS,
+        reason=f"{application.get_target_role_display()} role approved",
+        type=Point.PointType.BONUS,
+        source_obj=application,
+    )
+
+
+# --- Study-side rewards --------------------------------------------------
+CORRECT_ANSWER_POINTS = 2
+EXAM_POINTS = 25
+STREAK_POINTS = {7: 10, 30: 50, 100: 100, 365: 500}
+
+
+def award_practice_session(session):
+    """Points when a practice session completes — +2 per correct answer.
+
+    One Point row per session, sourced to the PracticeSession so it's
+    one-time even if the session object saves again after completion.
+    """
+    correct = session.attempts.filter(is_correct=True).count()
+    if correct == 0 or not session.user_id:
+        return None
+    return award_points(
+        user=session.user,
+        value=correct * CORRECT_ANSWER_POINTS,
+        reason=f"Practice session — {correct} correct",
+        type=Point.PointType.PRACTICE,
+        source_obj=session,
+    )
+
+
+def award_exam_completed(attempt):
+    """Flat bonus on exam completion — sourced to the attempt row."""
+    if not attempt.user_id:
+        return None
+    return award_points(
+        user=attempt.user,
+        value=EXAM_POINTS,
+        reason="Exam completed",
+        type=Point.PointType.EXAM,
+        source_obj=attempt,
     )
 
 
@@ -181,6 +293,14 @@ def touch_streak(user):
         from core.models import Notification
         from core.services import notify
 
+        # Milestone points — (user, type, reason) unique makes a
+        # double-fired milestone award a no-op, not a crash.
+        Point.objects.get_or_create(
+            user=user,
+            type=Point.PointType.BONUS,
+            reason=f"{streak.current_count}-day streak",
+            defaults={"value": STREAK_POINTS[streak.current_count]},
+        )
         notify(
             user,
             message=(f"{streak.current_count}-day streak — keep it going!"),
