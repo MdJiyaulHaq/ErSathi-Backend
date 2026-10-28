@@ -5,10 +5,10 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from core.onboarding import require_student_profile
+from core.pagination import StandardPagination
 from core.permissions import (
     IsContentManagerOrContributor,
     IsContentManagerOrReadOnly,
@@ -51,7 +51,7 @@ class QuestionViewSet(viewsets.ModelViewSet):
     ordering_fields = ["created_at", "updated_at", "difficulty", "marks"]
     ordering = ["-created_at"]
     search_fields = ["text", "explanation"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         qs = super().get_queryset()
@@ -187,7 +187,7 @@ class QuestionStemViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "content"]
     ordering_fields = ["created_at", "updated_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
 
 class AnswerOptionViewSet(viewsets.ModelViewSet):
@@ -199,4 +199,4 @@ class AnswerOptionViewSet(viewsets.ModelViewSet):
     ordering_fields = ["id", "position"]
     ordering = ["position", "id"]
     search_fields = ["text", "question__text"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination

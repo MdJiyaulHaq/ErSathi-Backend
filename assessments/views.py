@@ -4,10 +4,10 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from core.onboarding import require_student_profile
+from core.pagination import StandardPagination
 from core.permissions import IsContentManagerOrReadOnly, IsOwnerOrStaff, is_privileged
 from questions.models import AnswerOption
 
@@ -31,7 +31,7 @@ class ExamViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "description"]
     ordering_fields = ["created_at", "opens_at", "closes_at", "duration"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         qs = super().get_queryset()

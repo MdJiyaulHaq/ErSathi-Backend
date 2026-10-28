@@ -1,8 +1,8 @@
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 
+from core.pagination import StandardPagination
 from core.permissions import IsContentManagerOrReadOnly
 from study_materials.models import StudyMaterial
 
@@ -23,7 +23,7 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
     # Default ordering — pagination over an unordered queryset is
     # non-deterministic (and DRF warns about it).
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_serializer_context(self):
         context = super().get_serializer_context()

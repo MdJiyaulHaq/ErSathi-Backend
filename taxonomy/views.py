@@ -2,8 +2,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 
+from core.pagination import StandardPagination
 from core.permissions import IsContentManagerOrReadOnly
 
 from .models import Chapter, Field, Program, Subject, Topic
@@ -24,7 +24,7 @@ class FieldViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "description"]
     ordering_fields = ["name", "created_at"]
     ordering = ["name"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
 
 class ProgramViewSet(viewsets.ModelViewSet):
@@ -36,7 +36,7 @@ class ProgramViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "code", "description"]
     ordering_fields = ["name", "code", "created_at"]
     ordering = ["field__name", "name"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
 
 class SubjectViewSet(viewsets.ModelViewSet):
@@ -48,7 +48,7 @@ class SubjectViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "description", "code"]
     ordering_fields = ["name", "code", "created_at"]
     ordering = ["code"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
 
 class ChapterViewSet(viewsets.ModelViewSet):
@@ -60,7 +60,7 @@ class ChapterViewSet(viewsets.ModelViewSet):
     search_fields = ["title", "content", "learning_objectives"]
     ordering_fields = ["subject", "chapter_number", "created_at"]
     ordering = ["subject", "chapter_number"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         # Scope to the parent subject when routed via /subjects/<pk>/chapters/.
@@ -101,7 +101,7 @@ class TopicViewSet(viewsets.ModelViewSet):
     search_fields = ["name", "description"]
     ordering_fields = ["order", "name", "created_at"]
     ordering = ["order", "name"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         # Scope to the parent chapter when routed via /chapters/<pk>/topics/.

@@ -3,10 +3,10 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 
 from core.onboarding import require_student_profile
+from core.pagination import StandardPagination
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff, is_privileged
 from progress.models import (
     ChapterProgress,
@@ -39,7 +39,7 @@ class QuestionAttemptViewSet(viewsets.ModelViewSet):
     search_fields = ["user__username", "question__text"]
     ordering_fields = ["answered_at", "time_taken"]
     ordering = ["-answered_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -62,7 +62,7 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
     filterset_fields = ["chapter", "topic", "status"]
     ordering_fields = ["started_at", "completed_at"]
     ordering = ["-started_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
     http_method_names = ["get", "post", "head", "options"]  # immutable rows
 
     def get_queryset(self):
@@ -122,7 +122,7 @@ class ChapterProgressViewSet(viewsets.ReadOnlyModelViewSet):
     search_fields = ["chapter__title", "user__username"]
     ordering_fields = ["start_date", "completion_date", "last_accessed"]
     ordering = ["-last_accessed"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

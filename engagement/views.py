@@ -6,8 +6,8 @@ from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
-from rest_framework.pagination import PageNumberPagination
 
+from core.pagination import StandardPagination
 from core.permissions import IsAdminOrReadOnly, IsOwnerOrStaff
 
 from .models import BookmarkedItem, Comment, FlaggedItem, LikedItem, Tag, UserNote
@@ -39,7 +39,7 @@ class TagViewSet(viewsets.ModelViewSet):
     filterset_fields = ["label", "slug"]
     search_fields = ["label", "slug"]
     ordering_fields = ["created_at", "slug"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
 
 class LikedItemViewSet(viewsets.ModelViewSet):
@@ -53,7 +53,7 @@ class LikedItemViewSet(viewsets.ModelViewSet):
     search_fields = ["user__username"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -82,7 +82,7 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
     filterset_fields = ["question", "comment", "reason", "status", "user"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_throttles(self):
         # Submissions are rate-capped per user/day — reporting is the
@@ -157,7 +157,7 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
     filterset_class = BookmarkedItemFilter
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -184,7 +184,7 @@ class CommentViewSet(viewsets.ModelViewSet):
     filterset_fields = ["question", "study_material", "parent"]
     ordering_fields = ["created_at"]
     ordering = ["created_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -218,7 +218,7 @@ class UserNoteViewSet(viewsets.ModelViewSet):
     search_fields = ["body", "question__text", "topic__name"]
     ordering_fields = ["created_at", "updated_at"]
     ordering = ["-updated_at"]
-    pagination_class = PageNumberPagination
+    pagination_class = StandardPagination
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
