@@ -23,7 +23,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.mixins import UuidPrimaryKeyModel
 from questions.models import AnswerOption, Question
-from taxonomy.models import Chapter, Topic
+from taxonomy.models import Chapter, Subject, Topic
 
 
 class ChapterProgress(models.Model):
@@ -84,6 +84,13 @@ class PracticeSession(UuidPrimaryKeyModel):
         related_name="practice_sessions",
     )
     # Scope snapshot — all nullable; null means "any" (e.g. whole program).
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="practice_sessions",
+    )
     chapter = models.ForeignKey(
         Chapter,
         on_delete=models.SET_NULL,

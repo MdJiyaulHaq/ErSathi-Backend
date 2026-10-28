@@ -68,8 +68,10 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
             return PracticeSession.objects.none()
-        return PracticeSession.objects.filter(user=self.request.user).prefetch_related(
-            "attempts"
+        return (
+            PracticeSession.objects.filter(user=self.request.user)
+            .select_related("subject", "chapter", "topic")
+            .prefetch_related("attempts")
         )
 
     def create(self, request, *args, **kwargs):
