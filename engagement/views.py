@@ -19,6 +19,7 @@ from .serializers import (
     TagSerializer,
     UserNoteSerializer,
 )
+from .throttles import FlagDailyThrottle
 
 
 class BookmarkedItemFilter(django_filters.FilterSet):
@@ -78,10 +79,18 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
     serializer_class = FlaggedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["question", "comment", "reason", "status"]
+    filterset_fields = ["question", "comment", "reason", "status", "user"]
     ordering_fields = ["created_at"]
     ordering = ["-created_at"]
     pagination_class = PageNumberPagination
+
+    def get_throttles(self):
+        # Submissions are rate-capped per user/day — reporting is the
+        # write path that spammers hit; reading flags is harmless.
+        throttles = super().get_throttles()
+        if self.action == "create":
+            throttles.append(FlagDailyThrottle())
+        return throttles
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

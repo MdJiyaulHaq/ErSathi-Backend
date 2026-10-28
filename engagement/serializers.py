@@ -113,9 +113,18 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
         return _target_label(obj)
 
     def get_open_flag_count(self, obj) -> int | None:
-        """How many OPEN reports this flag's target has — annotated
-        by the viewset; falls back to None outside that queryset."""
-        return getattr(obj, "_open_flag_count", None)
+        """How many OPEN reports this flag's target has — read from the
+        viewset annotation; on POST responses the instance skips that
+        queryset, so compute it directly there."""
+        count = getattr(obj, "_open_flag_count", None)
+        if count is not None or obj.pk is None:
+            return count
+        open_flags = FlaggedItem.objects.filter(status=FlaggedItem.Status.OPEN)
+        if obj.question_id:
+            return open_flags.filter(question_id=obj.question_id).count()
+        if obj.comment_id:
+            return open_flags.filter(comment_id=obj.comment_id).count()
+        return None
 
     def validate(self, attrs):
         question = attrs.get("question", getattr(self.instance, "question_id", None))

@@ -122,3 +122,19 @@ class TestFlagEscalation:
         response = api.get("/api/v1/flags/")
         assert response.data["count"] == 1
         assert response.data["results"][0]["open_flag_count"] == 1
+
+    def test_daily_report_cap(self, api, user, question, monkeypatch):
+        """Submissions beyond the daily cap are throttled — the check
+        runs before validation, so even a would-be duplicate POST
+        counts against the cap (that's the anti-spam point).
+
+        monkeypatch.setitem mutates THROTTLE_RATES in place — DRF binds
+        that dict as a class attribute at import, so swapping in a new
+        dict via override_settings would never reach the throttle."""
+        from engagement.throttles import FlagDailyThrottle
+
+        monkeypatch.setitem(FlagDailyThrottle.THROTTLE_RATES, "flags", "1/day")
+        api.force_authenticate(user)
+        payload = {"question": question.pk, "reason": "typo"}
+        assert api.post("/api/v1/flags/", payload, format="json").status_code == 201
+        assert api.post("/api/v1/flags/", payload, format="json").status_code == 429

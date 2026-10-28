@@ -269,6 +269,9 @@ REST_FRAMEWORK = {
         # lowering protections in prod.
         "anon": os.environ.get("DRF_ANON_RATE", "100/day"),
         "user": os.environ.get("DRF_USER_RATE", "1000/day"),
+        # Flag submissions — spam vector beyond the per-target uniques;
+        # 10/day is generous for honest reporters, cheap for pranksters.
+        "flags": os.environ.get("DRF_FLAG_RATE", "10/day"),
     },
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 10,
