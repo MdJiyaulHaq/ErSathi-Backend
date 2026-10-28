@@ -1,9 +1,10 @@
+from django.db.models import Q
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 
 from core.pagination import StandardPagination
-from core.permissions import IsContentManagerOrReadOnly
+from core.permissions import IsContentManagerOrReadOnly, is_privileged
 from study_materials.models import StudyMaterial
 
 from .filters import StudyMaterialFilter
@@ -24,6 +25,27 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
     # non-deterministic (and DRF warns about it).
     ordering = ["-created_at"]
     pagination_class = StandardPagination
+
+    def get_queryset(self):
+        qs = super().get_queryset()
+        if getattr(self, "swagger_fake_view", False):
+            return qs.none()
+        if is_privileged(self.request.user):
+            # CMs curate the catalog — inactive rows and other
+            # programs' materials stay visible (and filterable) to them.
+            return qs
+        # Students: live materials only, and program-scoped content
+        # (syllabi — the CHECK ties program scope to SYLLABUS) must
+        # match their own program. A CE student shouldn't get Medical
+        # syllabi; subject/chapter materials stay shared by design.
+        program_id = getattr(
+            getattr(self.request.user, "student_profile", None),
+            "program_id",
+            None,
+        )
+        return qs.filter(is_active=True).filter(
+            Q(program__isnull=True) | Q(program_id=program_id)
+        )
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
