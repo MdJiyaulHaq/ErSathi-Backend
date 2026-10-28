@@ -273,6 +273,32 @@ class FlaggedItem(UuidPrimaryKeyModel):
         related_name="resolved_flags",
     )
 
+    # Distinct-user reports needed before a flag enters staff triage —
+    # a lone reporter (or prankster) can't push content "for review"
+    # by themselves. The per-user-per-target unique constraints below
+    # make every row a distinct reporter, so counting rows = users.
+    ESCALATION_THRESHOLD = 3
+
+    @classmethod
+    def escalated_open_q(cls):
+        """Q matching flags whose target hit the report threshold.
+
+        Returns OPEN-target rows for questions/comments that have
+        >= ESCALATION_THRESHOLD open reports from distinct users.
+        """
+        open_qs = cls.objects.filter(status=cls.Status.OPEN)
+        targets = models.Q()
+        for field in ("question", "comment"):
+            ids = (
+                open_qs.filter(**{f"{field}__isnull": False})
+                .values(field)
+                .annotate(reports=models.Count("pk"))
+                .filter(reports__gte=cls.ESCALATION_THRESHOLD)
+                .values(field)
+            )
+            targets |= models.Q(**{f"{field}__in": ids})
+        return targets
+
     class Meta:
         verbose_name = "flagged item"
         verbose_name_plural = "flagged items"

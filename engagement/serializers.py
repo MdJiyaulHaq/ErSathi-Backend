@@ -78,6 +78,7 @@ class LikedItemSerializer(serializers.ModelSerializer):
 class FlaggedItemSerializer(serializers.ModelSerializer):
     target_model = serializers.SerializerMethodField()
     target_label = serializers.SerializerMethodField()
+    open_flag_count = serializers.SerializerMethodField()
 
     class Meta:
         model = FlaggedItem
@@ -91,6 +92,7 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
             "reason",
             "detail",
             "status",
+            "open_flag_count",
             "created_at",
             "resolved_at",
             "resolved_by",
@@ -109,6 +111,11 @@ class FlaggedItemSerializer(serializers.ModelSerializer):
 
     def get_target_label(self, obj) -> str | None:
         return _target_label(obj)
+
+    def get_open_flag_count(self, obj) -> int | None:
+        """How many OPEN reports this flag's target has — annotated
+        by the viewset; falls back to None outside that queryset."""
+        return getattr(obj, "_open_flag_count", None)
 
     def validate(self, attrs):
         question = attrs.get("question", getattr(self.instance, "question_id", None))

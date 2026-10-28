@@ -1,5 +1,7 @@
 import django_filters
-from django.db import IntegrityError
+from django.db import IntegrityError, models
+from django.db.models import Count, OuterRef, Subquery
+from django.db.models.functions import Coalesce
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.exceptions import ValidationError
@@ -85,8 +87,35 @@ class FlaggedItemViewSet(viewsets.ModelViewSet):
         if getattr(self, "swagger_fake_view", False):
             return FlaggedItem.objects.none()
         qs = super().get_queryset()
+
+        # Reports on the same target, for display — lets both staff and
+        # the reporter see how close a flag is to the triage threshold.
+        open_flags = FlaggedItem.objects.filter(status=FlaggedItem.Status.OPEN)
+        qs = qs.annotate(
+            _open_flag_count=Coalesce(
+                Subquery(
+                    open_flags.filter(question=OuterRef("question"))
+                    .values("question")
+                    .annotate(n=Count("pk"))
+                    .values("n")[:1]
+                ),
+                Subquery(
+                    open_flags.filter(comment=OuterRef("comment"))
+                    .values("comment")
+                    .annotate(n=Count("pk"))
+                    .values("n")[:1]
+                ),
+            )
+        )
+
         if self.request.user.is_staff:
-            return qs
+            # A flag only enters the triage queue once enough distinct
+            # users report the same target — lone reports stay pending.
+            # Triaged rows stay visible for history.
+            return qs.filter(
+                ~models.Q(status=FlaggedItem.Status.OPEN)
+                | FlaggedItem.escalated_open_q()
+            )
         return qs.filter(user=self.request.user)
 
     def perform_create(self, serializer):

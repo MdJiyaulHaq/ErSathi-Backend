@@ -137,7 +137,11 @@ def _staff_sections(user):
         draft=Count("pk", filter=Q(status="draft")),
         published=Count("pk", filter=Q(status="published")),
     )
-    open_flags = FlaggedItem.objects.filter(status=FlaggedItem.Status.OPEN).count()
+    # Only escalated flags are actionable — mirrors the flag API's
+    # triage gate (>= ESCALATION_THRESHOLD distinct-user reports).
+    open_flags = FlaggedItem.objects.filter(
+        FlaggedItem.escalated_open_q(), status=FlaggedItem.Status.OPEN
+    ).count()
     pending_apps = RoleApplication.objects.filter(
         status=RoleApplication.Status.PENDING
     ).count()

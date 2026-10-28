@@ -199,11 +199,15 @@ class Point(models.Model):
                 condition=models.Q(role_application__isnull=False),
                 name="uniq_point_per_role_source",
             ),
-            # Milestone bonuses dedup by reason — one "7-day streak"
-            # award per user, even if the signal ever fires twice.
+            # Un-sourced BONUS rows (streak milestones) dedup by reason;
+            # sourced ones legitimately share a reason across different
+            # sources and dedup via their per-source uniques instead.
             models.UniqueConstraint(
                 fields=["user", "type", "reason"],
-                condition=models.Q(type="BONUS"),
+                condition=models.Q(
+                    type="BONUS",
+                    **{f"{f}__isnull": True for f in POINT_SOURCE_FIELDS},
+                ),
                 name="uniq_point_bonus_per_reason",
             ),
         ]
