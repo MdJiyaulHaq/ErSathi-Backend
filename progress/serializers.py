@@ -148,7 +148,7 @@ class PracticeSessionSerializer(serializers.ModelSerializer):
 
     answered_count = serializers.SerializerMethodField()
     correct_count = serializers.SerializerMethodField()
-    subject_name = serializers.SerializerMethodField()
+    subject_label = serializers.SerializerMethodField()
     chapter_label = serializers.SerializerMethodField()
 
     class Meta:
@@ -159,7 +159,7 @@ class PracticeSessionSerializer(serializers.ModelSerializer):
             "subject",
             "chapter",
             "topic",
-            "subject_name",
+            "subject_label",
             "chapter_label",
             "difficulty",
             "question_count",
@@ -186,8 +186,8 @@ class PracticeSessionSerializer(serializers.ModelSerializer):
 
     # Scope labels resolved server-side — same role as
     # FlaggedItem.target_label; display code shouldn't join tables.
-    def get_subject_name(self, obj) -> str | None:
-        return obj.subject.name if obj.subject_id else None
+    def get_subject_label(self, obj) -> str | None:
+        return f"Subject: {obj.subject.name}" if obj.subject_id else None
 
     def get_chapter_label(self, obj) -> str | None:
         if not obj.chapter_id:
