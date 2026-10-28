@@ -141,6 +141,19 @@ class PracticeSession(UuidPrimaryKeyModel):
         self.save(update_fields=["status", "completed_at"])
         return self
 
+    @classmethod
+    def abandon_open(cls, user) -> int:
+        """Auto-abandon the user's open sittings.
+
+        Practice sittings are ephemeral — the drawn questions live only
+        in client memory and sessions can't be resumed — so any row
+        left in_progress is a zombie (tab closed, navigated away,
+        refresh). Sweeping keeps history honest: done or left.
+        """
+        return cls.objects.filter(user=user, status=cls.Status.IN_PROGRESS).update(
+            status=cls.Status.ABANDONED, completed_at=timezone.now()
+        )
+
 
 class QuestionAttempt(models.Model):
     """Append-only practice answer log — repetition is the point."""

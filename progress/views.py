@@ -59,7 +59,7 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
     serializer_class = PracticeSessionSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]
     filter_backends = [DjangoFilterBackend, OrderingFilter]
-    filterset_fields = ["chapter", "topic", "status"]
+    filterset_fields = ["subject", "chapter", "topic", "status"]
     ordering_fields = ["started_at", "completed_at"]
     ordering = ["-started_at"]
     pagination_class = StandardPagination
@@ -74,6 +74,13 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
             .prefetch_related("attempts")
         )
 
+    def list(self, request, *args, **kwargs):
+        # History shows only finished sittings: an open one the user is
+        # actively answering can't be resumable-zombie anyway, so any
+        # in_progress row here is dead — sweep before serializing.
+        PracticeSession.abandon_open(request.user)
+        return super().list(request, *args, **kwargs)
+
     def create(self, request, *args, **kwargs):
         # Gate BEFORE serializer validation — a profile-less account
         # should hear needs_onboarding, not field errors. Privileged
@@ -83,6 +90,10 @@ class PracticeSessionViewSet(viewsets.ModelViewSet):
         return super().create(request, *args, **kwargs)
 
     def perform_create(self, serializer):
+        # A new sitting supersedes any still-open one (same zombie rule
+        # as list): e.g. deep-link or preset start while another tab's
+        # session is open.
+        PracticeSession.abandon_open(self.request.user)
         profile = getattr(self.request.user, "student_profile", None)
         serializer.save(
             user=self.request.user,
