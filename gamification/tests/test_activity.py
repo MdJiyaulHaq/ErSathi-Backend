@@ -1,7 +1,7 @@
 """Tests for the activity heatmap endpoint.
 
 The heatmap aggregates Point rows by date, excluding BONUS and SYSTEM types,
-and computes activity levels (0-5) based on count thresholds.
+and computes activity levels (0-3) based on count thresholds.
 """
 
 import pytest
@@ -135,7 +135,7 @@ class TestActivityHeatmap:
         client = APIClient()
         client.force_authenticate(user=user)
 
-        # Create 25 PRACTICE points today (level 5: 20+)
+        # Create 25 PRACTICE points today (level 3: 5+)
         for _ in range(25):
             award_points(
                 user=user,
@@ -150,7 +150,7 @@ class TestActivityHeatmap:
 
         assert len(data) == 1
         assert data[0]["count"] == 25
-        assert data[0]["level"] == 5
+        assert data[0]["level"] == 3
 
     def test_days_parameter_clamped(self, user):
         """The days parameter is clamped to 1-365."""

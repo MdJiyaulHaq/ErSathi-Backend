@@ -134,24 +134,20 @@ class ActivityViewSet(viewsets.ViewSet):
     """Daily activity heatmap data — read-only, scoped to the authenticated user.
 
     Aggregates Point rows by date, excluding BONUS and SYSTEM types.
-    The level is computed from count: 0, 1, 2-4, 5-9, 10-19, 20+.
+    The level is computed from count: 0, 1, 2-4, 5+.
     """
 
     permission_classes = [permissions.IsAuthenticated]
 
     def _compute_level(self, count: int) -> int:
-        """Map activity count to heatmap level (0-5)."""
+        """Map activity count to heatmap level (0-3)."""
         if count == 0:
             return 0
         if count == 1:
             return 1
         if count <= 4:
             return 2
-        if count <= 9:
-            return 3
-        if count <= 19:
-            return 4
-        return 5
+        return 3
 
     @action(detail=False, methods=["get"])
     def heatmap(self, request):
