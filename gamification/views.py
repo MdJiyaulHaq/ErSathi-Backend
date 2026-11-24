@@ -1,11 +1,18 @@
+from datetime import timedelta
+
+from django.db.models import Count
+from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
+from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
+from rest_framework.response import Response
 
 from core.permissions import IsAdminOrReadOnly, is_privileged
 from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
 
 from .serializers import (
+    ActivitySerializer,
     BadgeSerializer,
     LeaderboardSerializer,
     PointSerializer,
@@ -121,3 +128,75 @@ class StreakViewSet(viewsets.ReadOnlyModelViewSet):
         if is_privileged(self.request.user):
             return qs
         return qs.filter(user=self.request.user)
+
+
+class ActivityViewSet(viewsets.ViewSet):
+    """Daily activity heatmap data — read-only, scoped to the authenticated user.
+
+    Aggregates Point rows by date, excluding BONUS and SYSTEM types.
+    The level is computed from count: 0, 1, 2-4, 5-9, 10-19, 20+.
+    """
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def _compute_level(self, count: int) -> int:
+        """Map activity count to heatmap level (0-5)."""
+        if count == 0:
+            return 0
+        if count == 1:
+            return 1
+        if count <= 4:
+            return 2
+        if count <= 9:
+            return 3
+        if count <= 19:
+            return 4
+        return 5
+
+    @action(detail=False, methods=["get"])
+    def heatmap(self, request):
+        """GET /gamification/activity/heatmap/?days=365
+
+        Returns daily activity counts for the contribution grid.
+        """
+        days = int(request.query_params.get("days", 365))
+        days = min(max(days, 1), 365)  # Clamp to 1-365
+
+        since = timezone.localdate() - timedelta(days=days - 1)
+
+        # Aggregate Point rows by date, excluding BONUS and SYSTEM
+        qs = (
+            Point.objects.filter(
+                user=request.user,
+                type__in=[
+                    Point.PointType.PRACTICE,
+                    Point.PointType.EXAM,
+                    Point.PointType.CONTRIBUTION,
+                ],
+                created_at__date__gte=since,
+            )
+            .values("created_at__date")
+            .annotate(count=Count("id"))
+            .order_by("created_at__date")
+        )
+
+        # Build a date-indexed map
+        activity_by_date = {row["created_at__date"]: row["count"] for row in qs}
+
+        # Fill missing dates with zeros
+        result = []
+        current = since
+        while current <= timezone.localdate():
+            count = activity_by_date.get(current, 0)
+            level = self._compute_level(count)
+            result.append(
+                {
+                    "date": current.isoformat(),
+                    "count": count,
+                    "level": level,
+                }
+            )
+            current += timedelta(days=1)
+
+        serializer = ActivitySerializer(result, many=True)
+        return Response(serializer.data)

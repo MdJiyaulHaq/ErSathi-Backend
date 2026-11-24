@@ -100,3 +100,15 @@ class StreakSerializer(serializers.ModelSerializer):
         model = Streak
         fields = ["id", "user", "current_count", "longest_count", "last_active_date"]
         read_only_fields = fields
+
+
+class ActivitySerializer(serializers.Serializer):
+    """Daily activity count for the contribution heatmap.
+
+    The level is computed from count using the thresholds:
+    0: 0, 1: 1, 2: 2-4, 3: 5-9, 4: 10-19, 5: 20+
+    """
+
+    date = serializers.DateField()
+    count = serializers.IntegerField(min_value=0)
+    level = serializers.IntegerField(min_value=0, max_value=5)
