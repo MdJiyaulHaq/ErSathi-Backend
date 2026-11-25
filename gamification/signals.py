@@ -45,6 +45,13 @@ def update_leaderboard(sender, instance, created, **kwargs):
             user=instance.user, period=period, period_key=period_key
         ).update(total_points=F("total_points") + instance.value)
 
+    # Invalidate activity heatmap cache for this user
+    from django.core.cache import cache
+
+    # Clear all cached heatmap variants for this user (different day ranges)
+    for days in [30, 90, 365]:
+        cache.delete(f"activity_heatmap:{instance.user.id}:{days}")
+
 
 @receiver(post_save, sender=QuestionAttempt)
 def touch_streak_on_practice(sender, instance, created, **kwargs):

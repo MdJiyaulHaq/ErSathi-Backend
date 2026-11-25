@@ -7,6 +7,9 @@ django-filter==25.1
 # Database
 psycopg2-binary==2.9.10
 
+# Cache (Valkey/Redis)
+redis==5.2.1
+
 # Authentication & Permissions
 djoser==2.3.1
 

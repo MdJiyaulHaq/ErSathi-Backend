@@ -109,6 +109,74 @@ class LeaderboardViewSet(viewsets.ReadOnlyModelViewSet):
                     return qs.filter(period_key=key)
         return qs
 
+    @action(detail=False, methods=["get"])
+    def rank(self, request):
+        """GET /gamification/leaderboard/rank/?period=weekly&user={id}
+
+        Returns the user's rank and points for a given period without
+        fetching the entire leaderboard. Uses a count query to calculate
+        rank efficiently.
+        """
+        period = request.query_params.get("period", "weekly")
+        user_id = request.query_params.get("user")
+
+        if not user_id:
+            return Response(
+                {"error": "user parameter is required"},
+                status=400,
+            )
+
+        # Get current period_key for the requested period
+        period_key = None
+        for p, key in current_period_keys():
+            if p == period:
+                period_key = key
+                break
+
+        if not period_key:
+            return Response(
+                {"error": f"Invalid period: {period}"},
+                status=400,
+            )
+
+        # Get user's leaderboard entry
+        user_entry = Leaderboard.objects.filter(
+            user_id=user_id,
+            period=period,
+            period_key=period_key,
+        ).first()
+
+        if not user_entry:
+            return Response(
+                {
+                    "rank": None,
+                    "total_points": 0,
+                    "period": period,
+                    "period_key": period_key,
+                }
+            )
+
+        # Calculate rank: count users with more points + 1
+        # This is efficient with the (period, period_key, -total_points) index
+        rank = (
+            Leaderboard.objects.filter(
+                period=period,
+                period_key=period_key,
+                total_points__gt=user_entry.total_points,
+            ).count()
+            + 1
+        )
+
+        return Response(
+            {
+                "rank": rank,
+                "total_points": user_entry.total_points,
+                "period": period,
+                "period_key": period_key,
+                "user": user_entry.user_id,
+            }
+        )
+
 
 class StreakViewSet(viewsets.ReadOnlyModelViewSet):
     """Streaks are touched by activity — clients never write them.
@@ -154,9 +222,19 @@ class ActivityViewSet(viewsets.ViewSet):
         """GET /gamification/activity/heatmap/?days=365
 
         Returns daily activity counts for the contribution grid.
+        Cached for 1 hour per user/days combination.
         """
+        from django.core.cache import cache
+
         days = int(request.query_params.get("days", 365))
         days = min(max(days, 1), 365)  # Clamp to 1-365
+
+        # Cache key includes user and days to avoid cross-user contamination
+        cache_key = f"activity_heatmap:{request.user.id}:{days}"
+        cached_data = cache.get(cache_key)
+
+        if cached_data is not None:
+            return Response(cached_data)
 
         since = timezone.localdate() - timedelta(days=days - 1)
 
@@ -195,4 +273,9 @@ class ActivityViewSet(viewsets.ViewSet):
             current += timedelta(days=1)
 
         serializer = ActivitySerializer(result, many=True)
-        return Response(serializer.data)
+        response_data = serializer.data
+
+        # Cache for 1 hour (3600 seconds)
+        cache.set(cache_key, response_data, 3600)
+
+        return Response(response_data)

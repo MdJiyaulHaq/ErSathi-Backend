@@ -19,6 +19,7 @@ services:
       - DJANGO_SETTINGS_MODULE=erSathi.settings
       - DB_HOST=db
       - DB_PORT=5432
+      - REDIS_URL=redis://valkey:6379/0
     volumes:
       - static_volume:/app/staticfiles
       - media_volume:/app/media
@@ -32,6 +33,8 @@ services:
              exec gunicorn erSathi.wsgi:application --bind 0.0.0.0:8000 --workers 3"
     depends_on:
       db:
+        condition: service_healthy
+      valkey:
         condition: service_healthy
     restart: unless-stopped
     networks:
@@ -56,11 +59,25 @@ services:
       timeout: 5s
       retries: 10
 
+  valkey:
+    image: valkey/valkey:8-alpine
+    volumes:
+      - valkey_data:/data
+    restart: unless-stopped
+    networks:
+      - ersathi_net
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   postgres_data:
   static_volume:
   media_volume:
   logs_volume:
+  valkey_data:
 
 networks:
   ersathi_net:

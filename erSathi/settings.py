@@ -157,6 +157,19 @@ TEMPLATES = [
 WSGI_APPLICATION = "erSathi.wsgi.application"
 
 # ============================================================================
+# CACHE CONFIGURATION (Valkey/Redis)
+# ============================================================================
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.redis.RedisCache",
+        "LOCATION": os.environ.get("REDIS_URL", "redis://localhost:6379/0"),
+        "KEY_PREFIX": "ersathi",
+        "TIMEOUT": 300,  # 5 minutes default
+    }
+}
+
+# ============================================================================
 # DATABASE
 # ============================================================================
 
