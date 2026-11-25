@@ -24,6 +24,7 @@ from core.contribution_limits import (
     review_cap,
     reviews_today,
 )
+from core.date_ranges import local_date_bounds
 from core.models import Notification, RoleApplication, StudentProfile
 from core.profile_requirements import required_field_labels
 from core.serializers import (
@@ -221,8 +222,11 @@ class DashboardViewSet(GenericViewSet):
 
         # Today's progress
         today = timezone.localdate()
+        start, end = local_date_bounds(today)
         goal, _ = StudyGoal.objects.get_or_create(user=user)
-        attempts = QuestionAttempt.objects.filter(user=user, answered_at__date=today)
+        attempts = QuestionAttempt.objects.filter(
+            user=user, answered_at__gte=start, answered_at__lt=end
+        )
         answered = attempts.count()
         correct = attempts.filter(is_correct=True).count()
         target = goal.daily_question_target

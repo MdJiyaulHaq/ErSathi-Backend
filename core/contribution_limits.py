@@ -15,6 +15,7 @@ manual group add) falls back to the *unverified* cap — the safe default.
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from core.date_ranges import local_date_bounds
 from core.models import RoleApplication
 from core.permissions import (
     ADMIN_GROUP,
@@ -65,14 +66,18 @@ def _today():
 def contributions_today(user):
     from questions.models import Question
 
-    return Question.objects.filter(created_by=user, created_at__date=_today()).count()
+    start, end = local_date_bounds(_today())
+    return Question.objects.filter(
+        created_by=user, created_at__gte=start, created_at__lt=end
+    ).count()
 
 
 def reviews_today(user):
     from questions.models import QuestionReview
 
+    start, end = local_date_bounds(_today())
     return QuestionReview.objects.filter(
-        reviewer=user, created_at__date=_today()
+        reviewer=user, created_at__gte=start, created_at__lt=end
     ).count()
 
 

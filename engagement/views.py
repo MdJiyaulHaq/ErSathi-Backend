@@ -149,7 +149,11 @@ class BookmarkedItemViewSet(viewsets.ModelViewSet):
     """Personal bookmarks — users manage their own saved-for-later queue."""
 
     queryset = BookmarkedItem.objects.select_related(
-        "user", "question", "study_material"
+        "user",
+        "question",
+        "question__chapter",
+        "question__chapter__subject",
+        "study_material",
     )
     serializer_class = BookmarkedItemSerializer
     permission_classes = [permissions.IsAuthenticated, IsOwnerOrStaff]

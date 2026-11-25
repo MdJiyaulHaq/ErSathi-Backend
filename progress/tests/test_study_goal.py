@@ -1,8 +1,12 @@
 """Tests for the progress app: practice flow, mastery, spaced repetition."""
 
-import pytest
+from datetime import timedelta
 
-from progress.models import StudyGoal
+import pytest
+from django.utils import timezone
+
+from core.date_ranges import local_date_bounds
+from progress.models import QuestionAttempt, StudyGoal
 from progress.services import record_practice_answer
 
 pytestmark = pytest.mark.django_db
@@ -41,6 +45,31 @@ class TestStudyGoal:
         assert data["correct"] == 1
         assert data["remaining"] == 1
         assert data["goal_met"] is False
+
+    def test_today_excludes_attempts_outside_local_day(
+        self, api, user, question_with_options
+    ):
+        question, options = question_with_options
+        outside = record_practice_answer(
+            user=user, question=question, selected_answer=options[0]
+        )
+        inside = record_practice_answer(
+            user=user, question=question, selected_answer=options[1]
+        )
+        start, end = local_date_bounds(timezone.localdate())
+        QuestionAttempt.objects.filter(pk=outside.pk).update(
+            answered_at=start - timedelta(microseconds=1)
+        )
+        QuestionAttempt.objects.filter(pk=inside.pk).update(
+            answered_at=end - timedelta(microseconds=1)
+        )
+        api.force_authenticate(user)
+
+        response = api.get("/api/v1/progress/study-goals/today/")
+
+        assert response.status_code == 200
+        assert response.data["answered"] == 1
+        assert response.data["correct"] == 1
 
     def test_today_creates_goal_if_missing(self, api, user):
         api.force_authenticate(user)

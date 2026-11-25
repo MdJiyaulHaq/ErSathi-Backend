@@ -7,9 +7,12 @@ on list and on create, keeping history honest: done or left.
 """
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from core.models import User
-from progress.models import PracticeSession
+from progress.models import PracticeSession, QuestionAttempt
+from progress.serializers import PracticeSessionSerializer
 
 pytestmark = pytest.mark.django_db
 
@@ -64,3 +67,30 @@ class TestSessionSweep:
         assert api.get(SESSIONS_URL).status_code == 200
         assert api.get(SESSIONS_URL).status_code == 200
         assert PracticeSession.abandon_open(user) == 0
+
+
+def test_session_scorecards_use_prefetched_attempts(user, question_with_options):
+    question, _ = question_with_options
+    session_ids = []
+    expected_correct = 0
+    for index in range(5):
+        session = PracticeSession.objects.create(user=user, question_count=1)
+        session_ids.append(session.pk)
+        is_correct = index % 2 == 0
+        expected_correct += is_correct
+        QuestionAttempt.objects.create(
+            user=user,
+            session=session,
+            question=question,
+            is_correct=is_correct,
+        )
+
+    sessions = list(
+        PracticeSession.objects.filter(pk__in=session_ids).prefetch_related("attempts")
+    )
+    with CaptureQueriesContext(connection) as queries:
+        data = PracticeSessionSerializer(sessions, many=True).data
+
+    assert len(queries.captured_queries) == 0
+    assert all(row["answered_count"] == 1 for row in data)
+    assert sum(row["correct_count"] for row in data) == expected_correct

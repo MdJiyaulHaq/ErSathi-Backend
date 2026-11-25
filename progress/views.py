@@ -5,6 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
+from core.date_ranges import local_date_bounds
 from core.onboarding import require_student_profile
 from core.pagination import StandardPagination
 from core.permissions import IsOwnerOrStaff, IsOwnerReadOnlyOrStaff, is_privileged
@@ -238,8 +239,9 @@ class StudyGoalViewSet(viewsets.ModelViewSet):
 
         goal, _ = StudyGoal.objects.get_or_create(user=request.user)
         today = timezone.localdate()
+        start, end = local_date_bounds(today)
         attempts = QuestionAttempt.objects.filter(
-            user=request.user, answered_at__date=today
+            user=request.user, answered_at__gte=start, answered_at__lt=end
         )
         answered = attempts.count()
         correct = attempts.filter(is_correct=True).count()

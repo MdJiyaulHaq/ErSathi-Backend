@@ -182,7 +182,7 @@ class PracticeSessionSerializer(serializers.ModelSerializer):
         return obj.attempts.count()
 
     def get_correct_count(self, obj) -> int:
-        return obj.attempts.filter(is_correct=True).count()
+        return sum(1 for attempt in obj.attempts.all() if attempt.is_correct)
 
     # Scope labels resolved server-side — same role as
     # FlaggedItem.target_label; display code shouldn't join tables.

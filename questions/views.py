@@ -1,3 +1,5 @@
+import heapq
+import math
 import random
 
 from django.core.exceptions import ValidationError
@@ -110,17 +112,27 @@ class QuestionViewSet(viewsets.ModelViewSet):
         if chapter_id:
             qs = qs.filter(chapter_id=chapter_id)
 
-        # Weighted draw without replacement: w = chapter.weight
-        # x subject.weight. Pools are small (per-scope question bank),
-        # so a repeated random.choices + pop is cheap and clear.
-        pool = list(qs.values_list("id", "chapter__weight", "chapter__subject__weight"))
-        weights = [cw * sw for _id, cw, sw in pool]
-        picked: list[int] = []
-        while pool and len(picked) < count:
-            i = random.choices(range(len(pool)), weights=weights, k=1)[0]
-            picked.append(pool[i][0])
-            pool.pop(i)
-            weights.pop(i)
+        # Exponential-race weighted sampling keeps only the best `count`
+        # candidates while streaming the pool, rather than repeatedly
+        # removing entries from a full in-memory list.
+        sample: list[tuple[float, int]] = []
+        candidates = qs.values_list(
+            "id", "chapter__weight", "chapter__subject__weight"
+        ).iterator(chunk_size=2000)
+        for question_id, chapter_weight, subject_weight in candidates:
+            weight = chapter_weight * subject_weight
+            if weight <= 0:
+                continue
+            key = -math.log(random.random() or 2**-53) / weight
+            entry = (-key, question_id)
+            if len(sample) < count:
+                heapq.heappush(sample, entry)
+            elif entry > sample[0]:
+                heapq.heapreplace(sample, entry)
+
+        picked = [
+            question_id for _negative_key, question_id in sorted(sample, reverse=True)
+        ]
 
         by_id = {q.id: q for q in qs.filter(pk__in=picked)}
         questions = [by_id[i] for i in picked if i in by_id]

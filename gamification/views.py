@@ -8,6 +8,7 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
+from core.date_ranges import local_date_bounds
 from core.permissions import IsAdminOrReadOnly, is_privileged
 from gamification.models import Badge, Leaderboard, Point, Streak, UserBadge
 
@@ -237,6 +238,7 @@ class ActivityViewSet(viewsets.ViewSet):
             return Response(cached_data)
 
         since = timezone.localdate() - timedelta(days=days - 1)
+        start, _end = local_date_bounds(since)
 
         # Aggregate Point rows by date, excluding BONUS and SYSTEM
         qs = (
@@ -247,7 +249,7 @@ class ActivityViewSet(viewsets.ViewSet):
                     Point.PointType.EXAM,
                     Point.PointType.CONTRIBUTION,
                 ],
-                created_at__date__gte=since,
+                created_at__gte=start,
             )
             .values("created_at__date")
             .annotate(count=Count("id"))

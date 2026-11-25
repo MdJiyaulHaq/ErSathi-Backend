@@ -106,10 +106,7 @@ class PaperQuestionSerializer(serializers.Serializer):
 
     @extend_schema_field(PaperOptionSerializer(many=True))
     def get_options(self, item):
-        by_id = {
-            option["id"]: option
-            for option in item.question.options.values("id", "text")
-        }
+        by_id = {option.pk: option for option in item.question.options.all()}
         return [
             PaperOptionSerializer(by_id[option_id]).data
             for option_id in item.shuffled_option_ids
@@ -127,10 +124,9 @@ class PaperQuestionSerializer(serializers.Serializer):
             and item.attempt.status != ExamAttempt.Status.COMPLETED
         ):
             return None
-        return (
-            item.question.options.filter(is_correct=True)
-            .values_list("id", flat=True)
-            .first()
+        return next(
+            (option.pk for option in item.question.options.all() if option.is_correct),
+            None,
         )
 
     def get_explanation(self, item) -> str | None:

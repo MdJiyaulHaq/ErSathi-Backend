@@ -1,10 +1,11 @@
-from django.db.models import Q
+from django.db.models import OuterRef, Q, Subquery
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, viewsets
 from rest_framework.filters import OrderingFilter, SearchFilter
 
 from core.pagination import StandardPagination
 from core.permissions import IsContentManagerOrReadOnly, is_privileged
+from engagement.models import BookmarkedItem
 from study_materials.models import StudyMaterial
 
 from .filters import StudyMaterialFilter
@@ -30,6 +31,11 @@ class StudyMaterialViewSet(viewsets.ModelViewSet):
         qs = super().get_queryset()
         if getattr(self, "swagger_fake_view", False):
             return qs.none()
+        bookmark_ids = BookmarkedItem.objects.filter(
+            user_id=self.request.user.pk,
+            study_material_id=OuterRef("pk"),
+        ).values("pk")[:1]
+        qs = qs.annotate(bookmark_id=Subquery(bookmark_ids))
         if is_privileged(self.request.user):
             # CMs curate the catalog — inactive rows and other
             # programs' materials stay visible (and filterable) to them.

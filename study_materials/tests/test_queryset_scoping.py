@@ -4,8 +4,11 @@ program-scoped materials (syllabi) for programs the student isn't in.
 Privileged users keep the full, filterable catalog for curation."""
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from engagement.models import BookmarkedItem
 from study_materials.models import StudyMaterial
 from taxonomy.models import Program
 
@@ -86,3 +89,37 @@ class TestProgramScoping:
         api.force_authenticate(staff_user)
         ids = {r["id"] for r in api.get(LIST_URL).data["results"]}
         assert foreign.id in ids
+
+
+def test_list_includes_bookmark_ids_with_one_bookmark_lookup(api, user, chapter):
+    materials = [
+        StudyMaterial.objects.create(
+            title=f"Bookmark state {index}",
+            material_type=StudyMaterial.MaterialType.NOTE,
+            chapter=chapter,
+            external_url=f"https://example.com/bookmark-{index}",
+        )
+        for index in range(5)
+    ]
+    bookmarks = [
+        BookmarkedItem.objects.create(user=user, study_material=material)
+        for material in materials[:2]
+    ]
+    api.force_authenticate(user)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = api.get(f"{LIST_URL}?page_size=100")
+
+    bookmark_queries = [
+        query
+        for query in queries.captured_queries
+        if 'FROM "engagement_bookmarkeditem"' in query["sql"]
+    ]
+    ids_by_material = {
+        row["id"]: row["bookmark_id"] for row in response.data["results"]
+    }
+    assert len(bookmark_queries) == 1
+    assert len(response.data["results"]) == len(materials)
+    assert ids_by_material[materials[0].id] == str(bookmarks[0].pk)
+    assert ids_by_material[materials[1].id] == str(bookmarks[1].pk)
+    assert ids_by_material[materials[2].id] is None

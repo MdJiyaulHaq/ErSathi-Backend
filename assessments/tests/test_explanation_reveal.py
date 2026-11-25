@@ -2,7 +2,10 @@
 retakes, and negative-marking grading."""
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
+from assessments.models import ExamAttempt
 from assessments.serializers import ExamAttemptSerializer
 from questions.models import AnswerOption
 
@@ -65,3 +68,16 @@ class TestExplanationReveal:
         data = ExamAttemptSerializer(attempt).data
         assert all("explanation" in q for q in data["paper"])
         assert any(q["explanation"] is None for q in data["paper"])
+
+    def test_completed_paper_uses_prefetched_options(self, user, exam):
+        attempt = exam.start_attempt(user)
+        attempt.submit()
+        attempt = ExamAttempt.objects.prefetch_related("paper__question__options").get(
+            pk=attempt.pk
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            data = ExamAttemptSerializer(attempt).data
+
+        assert len(data["paper"]) == 3
+        assert len(queries.captured_queries) == 2

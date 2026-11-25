@@ -10,6 +10,7 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
     # scope label (chapter or program) without extra lookups.
     file_name = serializers.SerializerMethodField()
     extension = serializers.SerializerMethodField()
+    bookmark_id = serializers.SerializerMethodField()
     chapter_title = serializers.SerializerMethodField()
     subject_title = serializers.SerializerMethodField()
     program_title = serializers.SerializerMethodField()
@@ -18,6 +19,7 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
         model = StudyMaterial
         fields = [
             "id",
+            "bookmark_id",
             "title",
             "description",
             "material_type",
@@ -52,6 +54,10 @@ class StudyMaterialSerializer(serializers.ModelSerializer):
             return None
         ext = os.path.splitext(obj.file.name)[1].lstrip(".")
         return ext.lower() or None
+
+    def get_bookmark_id(self, obj) -> str | None:
+        bookmark_id = getattr(obj, "bookmark_id", None)
+        return str(bookmark_id) if bookmark_id else None
 
     def get_chapter_title(self, obj) -> str | None:
         return obj.chapter.title if obj.chapter_id else None
