@@ -8,6 +8,7 @@ from django.http import (
 from django.shortcuts import render
 from django.utils import timezone
 from django_filters.rest_framework import DjangoFilterBackend
+from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
@@ -26,6 +27,7 @@ from core.contribution_limits import (
 from core.models import Notification, RoleApplication, StudentProfile
 from core.profile_requirements import required_field_labels
 from core.serializers import (
+    DashboardSummarySerializer,
     NotificationSerializer,
     RoleApplicationSerializer,
     StudentProfileSerializer,
@@ -194,6 +196,142 @@ class NotificationViewSet(ReadOnlyModelViewSet):
     def unread_count(self, request):
         count = self.get_queryset().filter(is_read=False).count()
         return Response({"unread": count})
+
+
+class DashboardViewSet(GenericViewSet):
+    """Dashboard summary endpoint — returns all data needed for the Home page
+    in a single API call, reducing 7 parallel requests to 1.
+    """
+
+    permission_classes = [IsAuthenticated]
+    queryset = StudentProfile.objects.none()
+    serializer_class = DashboardSummarySerializer
+
+    @extend_schema(responses=DashboardSummarySerializer)
+    def list(self, request, *args, **kwargs):
+        from django.utils import timezone
+
+        from gamification.models import Leaderboard, Streak
+        from progress.models import ChapterProgress, QuestionAttempt, StudyGoal
+
+        user = request.user
+
+        # Streak
+        streak = Streak.objects.filter(user=user).first()
+
+        # Today's progress
+        today = timezone.localdate()
+        goal, _ = StudyGoal.objects.get_or_create(user=user)
+        attempts = QuestionAttempt.objects.filter(user=user, answered_at__date=today)
+        answered = attempts.count()
+        correct = attempts.filter(is_correct=True).count()
+        target = goal.daily_question_target
+
+        # All-time XP
+        all_time_entry = Leaderboard.objects.filter(
+            user=user, period="all_time", period_key="all"
+        ).first()
+
+        # Weekly rank
+        from gamification.services import current_period_keys
+
+        weekly_key = None
+        for p, key in current_period_keys():
+            if p == "weekly":
+                weekly_key = key
+                break
+
+        weekly_entry = Leaderboard.objects.filter(
+            user=user, period="weekly", period_key=weekly_key
+        ).first()
+
+        weekly_rank = None
+        if weekly_entry:
+            weekly_rank = (
+                Leaderboard.objects.filter(
+                    period="weekly",
+                    period_key=weekly_key,
+                    total_points__gt=weekly_entry.total_points,
+                ).count()
+                + 1
+            )
+
+        # Top 3 weekly leaders
+        weekly_leaders = (
+            Leaderboard.objects.filter(period="weekly", period_key=weekly_key)
+            .select_related("user", "user__student_profile")
+            .order_by("-total_points")[:3]
+        )
+
+        # Continue learning (incomplete courses)
+        courses = (
+            ChapterProgress.objects.filter(user=user, completion_percentage__lt=100)
+            .select_related("chapter", "chapter__subject")
+            .order_by("-last_accessed")[:3]
+        )
+
+        # Profile
+        profile = getattr(user, "student_profile", None)
+
+        return Response(
+            {
+                "streak": {
+                    "current_count": streak.current_count if streak else 0,
+                    "longest_count": streak.longest_count if streak else 0,
+                    "last_active_date": (
+                        streak.last_active_date.isoformat() if streak else None
+                    ),
+                },
+                "today": {
+                    "date": today.isoformat(),
+                    "target": target,
+                    "answered": answered,
+                    "correct": correct,
+                    "remaining": max(0, target - answered),
+                    "goal_met": answered >= target,
+                    "is_active": goal.is_active,
+                },
+                "all_time": {
+                    "total_points": (
+                        all_time_entry.total_points if all_time_entry else 0
+                    ),
+                },
+                "weekly_rank": weekly_rank,
+                "weekly_leaders": [
+                    {
+                        "user": leader.user_id,
+                        "user_name": leader.user.get_full_name()
+                        or leader.user.username,
+                        "avatar_url": (
+                            request.build_absolute_uri(leader.user.avatar_url)
+                            if leader.user.avatar_url
+                            else None
+                        ),
+                        "total_points": leader.total_points,
+                    }
+                    for leader in weekly_leaders
+                ],
+                "courses": [
+                    {
+                        "id": course.id,
+                        "chapter": course.chapter_id,
+                        "chapter_title": course.chapter.title,
+                        "chapter_number": course.chapter.chapter_number,
+                        "subject": course.chapter.subject_id,
+                        "subject_name": course.chapter.subject.name,
+                        "completion_percentage": course.completion_percentage,
+                        "last_accessed": course.last_accessed.isoformat(),
+                    }
+                    for course in courses
+                ],
+                "profile": {
+                    "first_name": profile.first_name if profile else "",
+                    "last_name": profile.last_name if profile else "",
+                    "university": profile.university if profile else "",
+                    "program_name": profile.program.name if profile else "",
+                },
+            }
+        )
 
 
 class RoleApplicationViewSet(CreateModelMixin, ListModelMixin, GenericViewSet):

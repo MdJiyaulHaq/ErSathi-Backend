@@ -84,6 +84,61 @@ class NotificationSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class DashboardStreakSerializer(serializers.Serializer):
+    current_count = serializers.IntegerField()
+    longest_count = serializers.IntegerField()
+    last_active_date = serializers.DateField(allow_null=True)
+
+
+class DashboardTodaySerializer(serializers.Serializer):
+    date = serializers.DateField()
+    target = serializers.IntegerField()
+    answered = serializers.IntegerField()
+    correct = serializers.IntegerField()
+    remaining = serializers.IntegerField()
+    goal_met = serializers.BooleanField()
+    is_active = serializers.BooleanField()
+
+
+class DashboardLeaderSerializer(serializers.Serializer):
+    user = serializers.UUIDField()
+    user_name = serializers.CharField()
+    avatar_url = serializers.CharField(allow_blank=True, allow_null=True)
+    total_points = serializers.IntegerField()
+
+
+class DashboardCourseSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    chapter = serializers.IntegerField()
+    chapter_title = serializers.CharField()
+    chapter_number = serializers.IntegerField()
+    subject = serializers.IntegerField()
+    subject_name = serializers.CharField()
+    completion_percentage = serializers.IntegerField()
+    last_accessed = serializers.DateTimeField()
+
+
+class DashboardAllTimeSerializer(serializers.Serializer):
+    total_points = serializers.IntegerField()
+
+
+class DashboardProfileSerializer(serializers.Serializer):
+    first_name = serializers.CharField()
+    last_name = serializers.CharField()
+    university = serializers.CharField()
+    program_name = serializers.CharField()
+
+
+class DashboardSummarySerializer(serializers.Serializer):
+    streak = DashboardStreakSerializer()
+    today = DashboardTodaySerializer()
+    all_time = DashboardAllTimeSerializer()
+    weekly_rank = serializers.IntegerField(allow_null=True)
+    weekly_leaders = DashboardLeaderSerializer(many=True)
+    courses = DashboardCourseSerializer(many=True)
+    profile = DashboardProfileSerializer()
+
+
 class StudentProfileSerializer(serializers.ModelSerializer):
     user_id = serializers.IntegerField(read_only=True)
     program_name = serializers.CharField(source="program.name", read_only=True)

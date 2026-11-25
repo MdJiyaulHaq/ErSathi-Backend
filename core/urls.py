@@ -12,6 +12,7 @@ router.register("notifications", views.NotificationViewSet, basename="notificati
 router.register(
     "role-applications", views.RoleApplicationViewSet, basename="role-application"
 )
+router.register("dashboard", views.DashboardViewSet, basename="dashboard")
 
 urlpatterns = [
     path("auth/admin-bridge/", views.admin_bridge, name="admin-bridge"),
