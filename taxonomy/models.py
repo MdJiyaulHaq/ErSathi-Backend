@@ -152,7 +152,7 @@ class Chapter(models.Model):
     )  # Rich text via CKEditor 5 in admin
     estimated_duration_hours = models.PositiveIntegerField(
         _("estimated duration (hours)"),
-        help_text=_("Estimated time to complete in hours"),
+        help_text=_("Estimated hours; use 0 when no estimate has been curated."),
     )
     weight = models.PositiveSmallIntegerField(
         _("weight"),

@@ -45,8 +45,7 @@ The application will be available at `http://localhost:8000`
 ### Common commands
 
 ```bash
-# Create a superuser (a dev superuser is seeded automatically on boot —
-# username md / password newuser@123; override via SEED_ADMIN_* env vars)
+# Create a superuser interactively (no default admin account is seeded)
 docker compose exec web python manage.py createsuperuser
 
 # Create migration files after changing models
@@ -54,6 +53,10 @@ docker compose exec web python manage.py makemigrations
 
 # Run pending migrations (also runs automatically on container start)
 docker compose exec web python manage.py migrate
+
+# Seed the official IOE BE/B.Arch entrance syllabus (subjects, chapters,
+# topics, and the 2083 program list; no question content is imported)
+docker compose exec web python manage.py seed_ioe_entrance
 ```
 
 ### Production
