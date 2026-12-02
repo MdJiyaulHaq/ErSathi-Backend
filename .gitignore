@@ -3,6 +3,10 @@ scripts/*
 
 # But DO track this one file:
 !scripts/deploy.sh
+!scripts/precommit-django-checks.sh
+
+# macOS
+.DS_Store
 
 # Django #
 *.log
@@ -107,6 +111,9 @@ celerybeat-schedule.*
 
 # Environments
 .env
+.env.*
+!.env.example
+!.env.production.example
 .venv
 env/
 venv/

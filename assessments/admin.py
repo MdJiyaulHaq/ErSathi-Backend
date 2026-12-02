@@ -1,120 +1,92 @@
-# ersathi-backend/assessments/admin.py
-
 from django.contrib import admin
-
-# Make sure AnswerOption is imported if needed elsewhere, but we won't register it separately
-from .models import Exam, ExamAttempt, AnswerOption
 from django.utils.translation import gettext_lazy as _
 
+from .models import Exam, ExamAttempt, ExamSection, SectionItem, SectionPool
 
-# --- Admin Configuration for Exam Model ---
-# Keep the ExamAdmin class as previously defined (with exam_type etc.)
+
+class SectionItemInline(admin.TabularInline):
+    model = SectionItem
+    extra = 1
+    raw_id_fields = ("question",)
+
+
+class SectionPoolInline(admin.TabularInline):
+    model = SectionPool
+    extra = 1
+    filter_horizontal = ("chapters", "topics")
+
+
+@admin.register(ExamSection)
+class ExamSectionAdmin(admin.ModelAdmin):
+    list_display = ("title", "exam", "kind", "position")
+    list_filter = ("kind",)
+    search_fields = ("title", "exam__title")
+    list_select_related = ("exam",)
+
+    def get_inlines(self, request, obj=None):
+        if obj and obj.kind == ExamSection.Kind.FIXED:
+            return [SectionItemInline]
+        if obj and obj.kind == ExamSection.Kind.POOL:
+            return [SectionPoolInline]
+        return [SectionItemInline, SectionPoolInline]
+
+
 @admin.register(Exam)
 class ExamAdmin(admin.ModelAdmin):
-    """Admin interface for Exam model"""
-
-    # (Your existing ExamAdmin code from the previous response goes here)
     list_display = (
-        "get_exam_title",
-        "subject",
-        "duration",
-        "passing_score",
-        "exam_type",
-        "created_by",
-        "start_date",
-        "end_date",
-    )
-    list_filter = ("exam_type", "subject", "start_date", "end_date", "passing_score")
-    search_fields = (
         "title",
-        "description",
-        "subject__name",
-        "subject__code",
         "exam_type",
+        "program",
+        "duration",
+        "pass_score",
+        "scoring_rule",
+        "max_attempts",
+        "is_open_display",
+        "created_at",
     )
-    list_editable = ("duration", "passing_score")
-    list_per_page = 15
-    readonly_fields = ("end_date",)
+    list_filter = ("exam_type", "program", "scoring_rule", "feedback_mode")
+    search_fields = ("title", "description")
+    list_select_related = ("program",)
+    ordering = ("-created_at",)
 
-    fieldsets = (
-        (
-            _("Basic Information"),
-            {
-                "fields": ("title", "exam_type", "subject", "description"),
-                "description": _("Enter the fundamental information about the exam."),
-            },
-        ),
-        (
-            _("Exam Settings"),
-            {
-                "fields": ("duration", "passing_score"),
-                "description": _(
-                    "Configure exam duration (minutes) and passing score (%)."
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-        (
-            _("Schedule"),
-            {
-                "fields": ("start_date", "end_date"),
-                "description": _("Set the optional examination period."),
-                "classes": ("collapse",),
-            },
-        ),
-    )
-
-    autocomplete_fields = ["subject"]
-    ordering = ("-start_date", "title")
-
-    @admin.display(description=_("Exam Title & Type"), ordering="title")
-    def get_exam_title(self, obj):
-        """Display exam title combined with its type for clarity."""
-        if hasattr(obj, "get_exam_type_display"):
-            return f"{obj.title} ({obj.get_exam_type_display()})"
-        return obj.title
+    @admin.display(description="Open", boolean=True)
+    def is_open_display(self, obj):
+        return obj.is_open
 
 
-# --- Admin Configuration for ExamAttempt Model ---
-# Keep the ExamAttemptAdmin class as previously defined
 @admin.register(ExamAttempt)
 class ExamAttemptAdmin(admin.ModelAdmin):
-    """Admin interface for ExamAttempt model"""
-
-    # (Your existing ExamAttemptAdmin code from the previous response goes here)
     list_display = (
-        "student",
+        "user",
         "exam",
-        "score",
-        "start_time",
-        "end_time",
-        "get_duration",
+        "attempt_no",
         "status",
+        "raw_score",
+        "score_percentage_display",
+        "started_at",
+        "submitted_at",
     )
-    list_filter = ("exam", "student", "start_time", "status")
-    search_fields = ("student__username", "student__email", "exam__title")
+    list_filter = ("exam", "status", "mode")
+    search_fields = ("user__username", "user__email", "exam__title")
     readonly_fields = (
-        "student",
+        "user",
         "exam",
-        "start_time",
-        "end_time",
-        "score",
+        "attempt_no",
+        "seed",
+        "started_at",
+        "submitted_at",
+        "raw_score",
+        "status",
         "created_at",
         "updated_at",
     )
-    date_hierarchy = "start_time"
-    list_per_page = 20
-    autocomplete_fields = ["student", "exam"]
-    ordering = ("-start_time",)
+    date_hierarchy = "started_at"
+    list_select_related = ("exam", "user")
 
     def has_add_permission(self, request):
         return False
 
-    @admin.display(description=_("Duration"))
-    def get_duration(self, obj):
-        """Calculate and display the duration of the exam attempt."""
-        if obj.end_time and obj.start_time:
-            duration = obj.end_time - obj.start_time
-            minutes = duration.total_seconds() / 60
-            return f"{minutes:.1f} minutes"
-        return _("N/A")
+    @admin.display(description=_("Score %"))
+    def score_percentage_display(self, obj):
+        pct = obj.score_percentage
+        return f"{pct:.1f}%" if pct is not None else "—"

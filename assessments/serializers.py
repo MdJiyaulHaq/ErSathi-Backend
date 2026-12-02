@@ -1,61 +1,178 @@
-from datetime import timedelta, timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
-from .models import Exam, ExamAttempt
-from questions.serializers import QuestionSerializer, AnswerOptionSerializer
+
+from .models import Exam, ExamAttempt, ExamSection, SectionItem, SectionPool
+
+
+class SectionItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SectionItem
+        fields = ["id", "question", "position", "marks_override"]
+
+
+class SectionPoolSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SectionPool
+        fields = [
+            "id",
+            "chapters",
+            "topics",
+            "difficulty",
+            "question_type",
+            "draw_count",
+            "marks_per_question",
+        ]
+
+
+class ExamSectionSerializer(serializers.ModelSerializer):
+    items = SectionItemSerializer(many=True, read_only=True)
+    pools = SectionPoolSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ExamSection
+        fields = [
+            "id",
+            "exam",
+            "title",
+            "instructions",
+            "position",
+            "kind",
+            "shuffle_questions",
+            "items",
+            "pools",
+        ]
+        read_only_fields = ["exam"]
 
 
 class ExamSerializer(serializers.ModelSerializer):
+    sections = ExamSectionSerializer(many=True, read_only=True)
+    is_open = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = Exam
-        fields = ["id", "title", "description", "subject", "exam_type", "created_by", "duration", "passing_score"]
-        read_only_fields = ["created_at", "created_by", "start_date", "end_date"]
-        extra_kwargs = {
-            "title": {"required": True},
-            "description": {"required": False},
-            "subject": {"required": True},
-            "duration": {"required": True},
-            "passing_score": {"required": True},
-        }
-        validators = [
-            serializers.UniqueTogetherValidator(
-                queryset=Exam.objects.all(),
-                fields=["title", "subject"],
-                message="An exam with this title and subject already exists.",
-            )
+        fields = [
+            "id",
+            "title",
+            "description",
+            "exam_type",
+            "program",
+            "duration",
+            "pass_score",
+            "scoring_rule",
+            "negative_fraction",
+            "feedback_mode",
+            "shuffle_options",
+            "max_attempts",
+            "opens_at",
+            "closes_at",
+            "sections",
+            "is_open",
+            "created_by",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["created_by", "created_at", "updated_at"]
+
+
+class PaperOptionSerializer(serializers.Serializer):
+    """Answer options as the student sees them — NO correctness leak."""
+
+    id = serializers.IntegerField()
+    text = serializers.CharField()
+
+
+class PaperQuestionSerializer(serializers.Serializer):
+    """One frozen question on the paper, options in frozen display order."""
+
+    slot = serializers.IntegerField()
+    marks = serializers.DecimalField(max_digits=6, decimal_places=2)
+    question_id = serializers.IntegerField()
+    question_type = serializers.CharField(source="question.question_type")
+    difficulty = serializers.CharField(source="question.difficulty")
+    text = serializers.CharField(source="question.text")
+    options = serializers.SerializerMethodField()
+    selected_option = serializers.IntegerField(
+        source="selected_option_id", allow_null=True
+    )
+    answered_at = serializers.DateTimeField(allow_null=True)
+    time_taken = serializers.IntegerField(allow_null=True)
+    # graded only — revealed after submit
+    is_correct = serializers.BooleanField(allow_null=True)
+    marks_awarded = serializers.DecimalField(
+        max_digits=6, decimal_places=2, allow_null=True
+    )
+    correct_option = serializers.SerializerMethodField()
+    explanation = serializers.SerializerMethodField()
+
+    @extend_schema_field(PaperOptionSerializer(many=True))
+    def get_options(self, item):
+        by_id = {option.pk: option for option in item.question.options.all()}
+        return [
+            PaperOptionSerializer(by_id[option_id]).data
+            for option_id in item.shuffled_option_ids
+            if option_id in by_id
         ]
 
-    def validate(self, attrs):
-        if attrs.get("start_date") and attrs.get("duration"):
-            end_date = attrs["start_date"] + timedelta(minutes=attrs["duration"])
-            if end_date < timezone.now():
-                raise serializers.ValidationError("The end date must be in the future.")
-        if attrs.get("exam_type") and attrs["exam_type"] not in Exam.ExamType.values:
-            raise serializers.ValidationError("Invalid exam type.")
-        return super().validate(attrs)
+    def get_correct_option(self, item) -> int | None:
+        """Correct option id — null while grading is hidden (timed mode
+        pre-submit); revealed once is_correct is set (tutor per-answer)
+        or once the attempt is completed (full review incl. skips)."""
+        from .models import ExamAttempt
 
-    def create(self, validated_data):
-        exam = super().create(validated_data)
-        return exam
-
-    def update(self, instance, validated_data):
-        instance.title = validated_data.get("title", instance.title)
-        instance.description = validated_data.get("description", instance.description)
-        instance.subject = validated_data.get("subject", instance.subject)
-        instance.duration = validated_data.get("duration", instance.duration)
-        instance.passing_score = validated_data.get(
-            "passing_score", instance.passing_score
+        if (
+            item.is_correct is None
+            and item.attempt.status != ExamAttempt.Status.COMPLETED
+        ):
+            return None
+        return next(
+            (option.pk for option in item.question.options.all() if option.is_correct),
+            None,
         )
-        instance.start_date = validated_data.get("start_date", instance.start_date)
-        instance.end_date = validated_data.get("end_date", instance.end_date)
-        instance.save()
-        return instance
+
+    def get_explanation(self, item) -> str | None:
+        """Why the answer is right — hidden under the same rule as
+        correct_option (timed pre-submit) so it can't leak grading."""
+        from .models import ExamAttempt
+
+        if (
+            item.is_correct is None
+            and item.attempt.status != ExamAttempt.Status.COMPLETED
+        ):
+            return None
+        return item.question.explanation or None
 
 
 class ExamAttemptSerializer(serializers.ModelSerializer):
-    exam = ExamSerializer(read_only=True)
-    student = serializers.StringRelatedField(read_only=True)
+    total_marks = serializers.ReadOnlyField()
+    score_percentage = serializers.ReadOnlyField()
+    paper = serializers.SerializerMethodField()
 
     class Meta:
         model = ExamAttempt
-        fields = ["id", "student", "exam", "start_time", "end_time", "score", "status"]
-        read_only_fields = ["start_time", "end_time"]
+        fields = [
+            "id",
+            "attempt_no",
+            "mode",
+            "status",
+            "started_at",
+            "deadline",
+            "submitted_at",
+            "raw_score",
+            "total_marks",
+            "score_percentage",
+            "paper",
+        ]
+        read_only_fields = fields
+
+    @extend_schema_field(PaperQuestionSerializer(many=True))
+    def get_paper(self, attempt):
+        items = attempt.paper.select_related("question").prefetch_related(
+            "question__options"
+        )
+        return PaperQuestionSerializer(items, many=True).data
+
+
+class AnswerInputSerializer(serializers.Serializer):
+    slot = serializers.IntegerField()
+    selected_option = serializers.IntegerField(allow_null=True)
+    time_taken = serializers.IntegerField(required=False, allow_null=True, min_value=0)

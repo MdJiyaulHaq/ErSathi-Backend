@@ -35,10 +35,40 @@ cp .env.example .env
 3. Build and start the containers:
 
 ```bash
-docker-compose -f docker-compose.local.yml up --build
+docker compose up --build -d
 ```
 
+`docker-compose.override.yml` is merged automatically for local development
+(dev image, runserver, live source mount, Postgres on `localhost:5433`).
 The application will be available at `http://localhost:8000`
+
+### Common commands
+
+```bash
+# Create a superuser interactively (no default admin account is seeded)
+docker compose exec web python manage.py createsuperuser
+
+# Create migration files after changing models
+docker compose exec web python manage.py makemigrations
+
+# Run pending migrations (also runs automatically on container start)
+docker compose exec web python manage.py migrate
+
+# Seed the official IOE BE/B.Arch entrance syllabus (subjects, chapters,
+# topics, and the 2083 program list; no question content is imported)
+docker compose exec web python manage.py seed_ioe_entrance
+```
+
+### Production
+
+Production adds nginx in front of gunicorn and never loads the local override:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+`scripts/deploy.sh` (run by CI) pulls the code, builds, applies migrations as a
+discrete step, and then starts the stack.
 
 ## Project Structure
 
@@ -94,16 +124,25 @@ Coming soon: [https://api.ersathi.com](https://api.ersathi.com)
 
 ### API Documentation
 
-The API documentation is automatically generated using drf-spectacular and can be accessed at: [http://150.230.12.113:8000/api/docs/](http://150.230.12.113:8000/api/docs/)
+All API endpoints are namespaced under `/api/v1/` (e.g. `/api/v1/subjects/`,
+`/api/v1/auth/jwt/create/`). The API documentation is automatically generated
+using drf-spectacular and can be accessed at
+[http://localhost:8000/api/v1/docs/](http://localhost:8000/api/v1/docs/)
+(or `https://<your-domain>/api/v1/docs/` in production).
 
 ## Linting and Running Tests
 
-To run linters and tests, you can use the following commands:
-
 ```bash
-docker compose run --rm web sh -c "flake8"
-docker compose run --rm web sh -c "pytest"
+docker compose run --rm web flake8
+docker compose run --rm web python manage.py makemigrations --check --dry-run \
+  core disciplines subjects study_materials questions assessments progress gamification tags likes
+docker compose run --rm web pytest
 ```
+
+Migration files must be committed with the model change — CI fails on
+uncommitted migrations (`makemigrations --check`). In production, migrations
+are applied by `scripts/deploy.sh` before new containers start, never inside
+the web boot command.
 
 ## Contributing
 

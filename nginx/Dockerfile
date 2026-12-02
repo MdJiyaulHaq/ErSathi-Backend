@@ -1,25 +1,9 @@
-
+# Unprivileged nginx — runs as the nginx user, listens on 8080.
 FROM nginxinc/nginx-unprivileged:1-alpine
 LABEL maintainer="mdjiyaulhaq"
 
-COPY ./default.conf /etc/nginx/default.conf
-COPY ./uwsgi_params /etc/nginx/uwsgi_params
-COPY ./run.sh /run.sh
+# Static config (no runtime templating needed) — dropped straight into conf.d
+COPY ./default.conf /etc/nginx/conf.d/default.conf
 
-ENV LISTEN_PORT=8000
-ENV APP_HOST=web
-ENV APP_PORT=9000
-
-USER root
-
-RUN mkdir -p /vol/static && \
-    chmod 755 /vol/static && \
-    touch /etc/nginx/conf.d/default.conf && \
-    chown nginx:nginx /etc/nginx/conf.d/default.conf && \
-    chmod +x /run.sh
-
-VOLUME /vol/static
-
-USER nginx
-
-CMD [ "/run.sh" ]
+# Static/media files arrive via compose volumes at /app/staticfiles and /app/media.
+EXPOSE 8080

@@ -1,9 +1,30 @@
 oracle-ssh.sh
 scripts/*
 
+# Secrets — never bake into the image or build context
+.env
+.env.*
+!.env.example
+!.env.production.example
+
 # Git
 .git
 .gitignore
+.github/
+
+# Docker assets — not needed inside the image
+Dockerfile
+docker-compose*.yml
+.dockerignore
+nginx/
+.docker/
+
+# Docs & misc
+docs/
+*.md
+!README.md
+.DS_Store
+.flake8
 
 # Python
 __pycache__/
@@ -29,15 +50,12 @@ var/
 
 # Django
 *.log
+logs/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
 staticfiles/
-
-# Docker
-.docker/
-docker-compose.override.yml
 
 # IDE
 .idea/

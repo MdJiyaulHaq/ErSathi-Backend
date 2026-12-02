@@ -1,16 +1,27 @@
-from rest_framework_nested import routers
-from django.urls import path, include
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from progress.views import QuestionAttemptViewSet
+from progress.views import (
+    ChapterProgressViewSet,
+    PracticeSessionViewSet,
+    QuestionAttemptViewSet,
+    ReviewCardViewSet,
+    SkillMasteryViewSet,
+    StudyGoalViewSet,
+)
 
-
-routers = routers.DefaultRouter()
-routers.register(
+router = DefaultRouter()
+router.register(
     "question-attempts", QuestionAttemptViewSet, basename="question-attempts"
 )
-routers.register(
-    "chapter-progress", QuestionAttemptViewSet, basename="chapter-progress"
+router.register(
+    "practice-sessions", PracticeSessionViewSet, basename="practice-sessions"
 )
+router.register("chapter-progress", ChapterProgressViewSet, basename="chapter-progress")
+router.register("skill-mastery", SkillMasteryViewSet, basename="skill-mastery")
+router.register("review-cards", ReviewCardViewSet, basename="review-cards")
+router.register("study-goals", StudyGoalViewSet, basename="study-goals")
+
 urlpatterns = [
-    path("", include(routers.urls)),
+    path("", include(router.urls)),
 ]

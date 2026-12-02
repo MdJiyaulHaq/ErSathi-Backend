@@ -1,10 +1,11 @@
+from django.urls import include, path
 from rest_framework_nested import routers
-from django.urls import path, include
-from .views import QuestionViewSet, AnswerOptionViewSet
-from django.conf import settings
 
+from .views import AnswerOptionViewSet, QuestionStemViewSet, QuestionViewSet
 
 router = routers.DefaultRouter()
+router.register("options", AnswerOptionViewSet, basename="answer-options")
+router.register("stems", QuestionStemViewSet, basename="question-stems")
 router.register("", QuestionViewSet, basename="questions")
 
 

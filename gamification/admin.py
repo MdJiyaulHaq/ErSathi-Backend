@@ -1,6 +1,6 @@
 from django.contrib import admin
-from django.utils.translation import gettext_lazy as _
-from .models import Badge, UserBadge, Point, Leaderboard
+
+from .models import Badge, Leaderboard, Point, Streak, UserBadge
 
 
 @admin.register(Badge)
@@ -35,13 +35,28 @@ class PointAdmin(admin.ModelAdmin):
     def has_change_permission(self, request, obj=None):
         return False
 
+
 @admin.register(Leaderboard)
 class LeaderboardAdmin(admin.ModelAdmin):
-    list_display = ("user", "total_points", "last_updated")
+    list_display = ("user", "period", "period_key", "total_points", "last_updated")
     search_fields = ("user__username", "user__email")
     ordering = ("-total_points",)
     autocomplete_fields = ["user"]
-    list_filter = ("total_points",)
+    list_filter = ("period", "period_key")
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(Streak)
+class StreakAdmin(admin.ModelAdmin):
+    list_display = ("user", "current_count", "longest_count", "last_active_date")
+    search_fields = ("user__username", "user__email")
+    list_filter = ("current_count",)
+    autocomplete_fields = ["user"]
 
     def has_add_permission(self, request):
         return False
