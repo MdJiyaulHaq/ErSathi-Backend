@@ -29,6 +29,25 @@ def _make_contributor(user):
 class TestReviewApi:
     """POST /questions/{id}/reviews/ — the CM decision endpoint."""
 
+    def test_superuser_can_review_without_content_manager_group(
+        self, api, user, draft_question
+    ):
+        user.is_superuser = True
+        user.is_staff = True
+        user.save(update_fields=["is_superuser", "is_staff"])
+        draft_question.submit_for_review()
+        api.force_authenticate(user)
+
+        response = api.post(
+            f"/api/v1/questions/{draft_question.id}/reviews/",
+            {"decision": "approved"},
+            format="json",
+        )
+
+        assert response.status_code == 201
+        draft_question.refresh_from_db()
+        assert draft_question.status == Question.Status.PUBLISHED
+
     def test_cm_approve_publishes(self, api, staff_user, draft_question):
         draft_question.submit_for_review()
         api.force_authenticate(staff_user)

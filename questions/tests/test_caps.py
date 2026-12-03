@@ -50,3 +50,21 @@ class TestContributionCapApi:
             format="json",
         )
         assert res.status_code == 201
+
+    def test_admin_add_form_enforces_contribution_cap(self, client, user, chapter):
+        from django.core.management import call_command
+
+        from core.models import RoleApplication
+
+        call_command("setup_groups")
+        RoleApplication.apply(user, RoleApplication.TargetRole.CONTRIBUTOR)
+        for i in range(10):
+            Question.objects.create(
+                created_by=user, chapter=chapter, text=f"q{i}", marks=1
+            )
+
+        client.force_login(user)
+        response = client.post("/admin/questions/question/add/", {})
+
+        assert response.status_code == 200
+        assert b"Daily contribution limit reached (10)" in response.content

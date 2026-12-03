@@ -44,6 +44,18 @@ class TestRoleApplication:
         with pytest.raises(ValidationError):
             RoleApplication.apply(staff_user, RoleApplication.TargetRole.CONTRIBUTOR)
 
+    def test_superuser_status_exposes_review_rights_without_cm_group(self, api, user):
+        user.is_superuser = True
+        user.is_staff = True
+        user.save(update_fields=["is_superuser", "is_staff"])
+        api.force_authenticate(user)
+
+        response = api.get("/api/v1/role-applications/me/")
+
+        assert response.status_code == 200
+        assert response.data["can_review"] is True
+        assert response.data["is_content_manager"] is False
+
     def test_profile_required_to_apply(self, bare_user):
         """Same invariant as the API onboarding gate — complete
         onboarding before applying for roles."""

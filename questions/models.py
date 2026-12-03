@@ -10,9 +10,10 @@ Questions are immutable once answered: edits create a new row linked via
 """
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from taxonomy.models import Chapter, Topic
@@ -180,38 +181,44 @@ class Question(models.Model):
         """Record the Content Manager's decision and transition status.
 
         Single gate: approve publishes, reject returns to draft.
-        Guards: reviewer != author, rejections require a comment.
+        Serialize decisions for the question and reviewer so stale
+        instances cannot decide twice or exceed the daily review cap.
         """
         from core.contribution_limits import enforce_review_cap
 
-        enforce_review_cap(reviewer)
-        if reviewer == self.created_by:
-            raise ValidationError(
-                {"reviewer": _("The author cannot review their own question.")}
-            )
-        if not comment.strip() and decision == QuestionReview.Decision.REJECTED:
-            raise ValidationError(
-                {"comment": _("A comment is required when rejecting.")}
-            )
-        if self.status != self.Status.IN_REVIEW:
-            raise ValidationError(
-                {"status": _("Only questions in review can be decided.")}
+        with transaction.atomic():
+            question = type(self).objects.select_for_update().get(pk=self.pk)
+            reviewer = get_user_model().objects.select_for_update().get(pk=reviewer.pk)
+            enforce_review_cap(reviewer)
+            if reviewer.pk == question.created_by_id:
+                raise ValidationError(
+                    {"reviewer": _("The author cannot review their own question.")}
+                )
+            if not comment.strip() and decision == QuestionReview.Decision.REJECTED:
+                raise ValidationError(
+                    {"comment": _("A comment is required when rejecting.")}
+                )
+            if question.status != self.Status.IN_REVIEW:
+                raise ValidationError(
+                    {"status": _("Only questions in review can be decided.")}
+                )
+
+            review = QuestionReview.objects.create(
+                question=question,
+                step=1,
+                reviewer=reviewer,
+                decision=decision,
+                comment=comment,
             )
 
-        review = QuestionReview.objects.create(
-            question=self,
-            step=1,
-            reviewer=reviewer,
-            decision=decision,
-            comment=comment,
-        )
+            if decision == QuestionReview.Decision.APPROVED:
+                question.status = self.Status.PUBLISHED
+            else:
+                question.status = self.Status.DRAFT
+            question.save(update_fields=["status", "updated_at"])
 
-        if decision == QuestionReview.Decision.APPROVED:
-            self.status = self.Status.PUBLISHED
-        else:
-            # Rejected: back to the author with the comment.
-            self.status = self.Status.DRAFT
-        self.save(update_fields=["status", "updated_at"])
+        self.status = question.status
+        self.updated_at = question.updated_at
         return review
 
 

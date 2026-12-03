@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.forms.models import BaseInlineFormSet
 from django.shortcuts import redirect, render
@@ -253,6 +254,7 @@ class QuestionAdmin(ModelAdmin):
 
                 cleaned = super().clean()
                 try:
+                    get_user_model().objects.select_for_update().get(pk=request_user.pk)
                     enforce_contribution_cap(request_user)
                 except ValidationError as exc:
                     self.add_error(None, exc.messages)

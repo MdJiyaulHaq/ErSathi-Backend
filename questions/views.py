@@ -2,7 +2,9 @@ import heapq
 import math
 import random
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import permissions, serializers, status, viewsets
 from rest_framework.decorators import action
@@ -144,17 +146,23 @@ class QuestionViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         # Daily contribution cap by role tier (10 unverified / 20 verified;
-        # staff unlimited). The limits module raises Django's
+        # staff unlimited). Lock the contributor row through save so
+        # simultaneous API/admin submissions cannot exceed the cap.
+        # The limits module raises Django's
         # ValidationError — translate so the API returns 400, not 500.
         from core.contribution_limits import enforce_contribution_cap
 
         try:
-            enforce_contribution_cap(self.request.user)
+            with transaction.atomic():
+                get_user_model().objects.select_for_update().get(
+                    pk=self.request.user.pk
+                )
+                enforce_contribution_cap(self.request.user)
+                serializer.save()
         except ValidationError as exc:
             raise serializers.ValidationError(
                 getattr(exc, "message_dict", {"detail": exc.messages})
             )
-        serializer.save()
 
     @action(detail=True, methods=["post"])
     def submit(self, request, pk=None):

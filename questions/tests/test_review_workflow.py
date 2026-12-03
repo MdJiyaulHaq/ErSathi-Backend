@@ -57,6 +57,31 @@ class TestReviewWorkflow:
                 decision=QuestionReview.Decision.APPROVED,
             )
 
+    @pytest.mark.django_db(transaction=True)
+    def test_stale_question_instance_cannot_record_second_decision(
+        self, draft_question, reviewer1, reviewer2
+    ):
+        draft_question.submit_for_review()
+        stale_question = Question.objects.get(pk=draft_question.pk)
+
+        draft_question.record_review(
+            reviewer=reviewer1,
+            decision=QuestionReview.Decision.APPROVED,
+        )
+
+        with pytest.raises(ValidationError):
+            stale_question.record_review(
+                reviewer=reviewer2,
+                decision=QuestionReview.Decision.REJECTED,
+                comment="This must not override approval.",
+            )
+
+        assert QuestionReview.objects.filter(question=draft_question).count() == 1
+        assert (
+            Question.objects.get(pk=draft_question.pk).status
+            == Question.Status.PUBLISHED
+        )
+
     def test_rejection_requires_comment(self, draft_question, reviewer1):
         draft_question.submit_for_review()
         with pytest.raises(ValidationError):
